@@ -46,6 +46,10 @@ impl RustModel {
     pub fn path(&self) -> &RelativePath {
         &self.path
     }
+
+    pub fn absolute_path(&self) -> AbsolutePath {
+        self.library_root.join(&self.path)
+    }
 }
 
 impl RustModel {

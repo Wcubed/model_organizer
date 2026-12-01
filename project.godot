@@ -35,7 +35,7 @@ window/energy_saving/keep_screen_on=false
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/inspector_tabs/plugin.cfg", "res://addons/mesh_import/plugin.cfg", "res://addons/rust_build/plugin.cfg")
+enabled=PackedStringArray("res://addons/mesh_import/plugin.cfg", "res://addons/rust_build/plugin.cfg")
 
 [filesystem]
 

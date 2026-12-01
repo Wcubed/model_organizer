@@ -1,6 +1,8 @@
 //! Contains ui nodes to be used in Godot scenes.
 
 mod main_panel;
+mod model_card;
+mod model_list;
 mod model_renderer;
 mod scan_progress_bar;
 mod toolbar;

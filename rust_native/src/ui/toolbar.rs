@@ -1,8 +1,6 @@
 use camino::Utf8PathBuf;
 use godot::{
-    classes::{
-        Button, FileDialog, IPanelContainer, Label, LineEdit, PanelContainer, object::ConnectFlags,
-    },
+    classes::{Button, FileDialog, IPanelContainer, Label, LineEdit, PanelContainer},
     prelude::*,
 };
 

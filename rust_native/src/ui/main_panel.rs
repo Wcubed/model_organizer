@@ -62,5 +62,3 @@ impl MainPanel {
         config.save(CONFIG_FILE_NAME);
     }
 }
-
-// TODO (2026-10-14): Implement the rest of the main scene.

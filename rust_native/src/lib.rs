@@ -1,6 +1,8 @@
 use std::num::ParseFloatError;
 
-use godot::{global::Error, prelude::*};
+use godot::{classes::Os, global::Error, prelude::*};
+
+use crate::paths::AbsolutePath;
 
 mod library;
 mod model;
@@ -48,6 +50,12 @@ macro_rules! connect_signals_immediate {
 /// Convenience macro for connecting signals to a function on another object.
 /// For example `self`.
 /// Signals will be called during idle time. This should prevent re-borrows of the same object.
+///
+/// ```
+/// connect_signals!(self, [
+///     Library::singleton(), model_search_complete => Self::on_model_search_complete;
+/// ]);
+/// ```
 #[macro_export]
 macro_rules! connect_signals {
     ($target:expr, [$($source:expr, $signal:ident => $function:expr;)*]) => {{
@@ -59,4 +67,8 @@ macro_rules! connect_signals {
         )*
 
     }};
+}
+
+pub fn open_file_in_default_program(path: &AbsolutePath) {
+    Os::singleton().shell_open(path.as_str());
 }
