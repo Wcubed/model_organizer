@@ -32,7 +32,11 @@ impl IPanelContainer for ModelCard {
             self.open_button, pressed => Self::on_open_button_pressed;
             self.image, pressed => Self::on_image_pressed;
             Library::singleton(), model_selected => Self::on_model_selection_changed;
+            self.base(), mouse_entered => Self::on_mouse_entered;
+            self.base(), mouse_exited => Self::on_mouse_exited;
         ]);
+
+        self.on_mouse_exited();
     }
 }
 
@@ -40,6 +44,7 @@ impl ModelCard {
     /// Call this once after creating the panel.
     pub fn set_model(&mut self, model: Gd<RustModel>) {
         self.name.set_text(model.bind().name());
+        self.name.set_tooltip_text(model.bind().path().as_str());
 
         self.model = Some(model);
 
@@ -50,21 +55,21 @@ impl ModelCard {
         }
     }
 
-    pub fn on_open_button_pressed(&mut self) {
+    fn on_open_button_pressed(&mut self) {
         let Some(model) = &self.model else {
             return;
         };
         open_file_in_default_program(&model.bind().absolute_path());
     }
 
-    pub fn on_image_pressed(&mut self) {
+    fn on_image_pressed(&mut self) {
         let Some(model) = &self.model else {
             return;
         };
         Library::singleton().bind_mut().select_model(model.clone());
     }
 
-    pub fn on_model_selection_changed(&mut self, model: Gd<RustModel>) {
+    fn on_model_selection_changed(&mut self, model: Gd<RustModel>) {
         let Some(own_model) = &self.model else {
             return;
         };
@@ -77,5 +82,13 @@ impl ModelCard {
 
         self.base_mut()
             .add_theme_stylebox_override("panel", &new_panel);
+    }
+
+    fn on_mouse_entered(&mut self) {
+        self.open_button.show();
+    }
+
+    fn on_mouse_exited(&mut self) {
+        self.open_button.hide();
     }
 }

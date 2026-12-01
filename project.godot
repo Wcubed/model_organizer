@@ -41,6 +41,10 @@ enabled=PackedStringArray("res://addons/mesh_import/plugin.cfg", "res://addons/r
 
 import/blender/enabled=false
 
+[gui]
+
+timers/tooltip_delay_sec=0.2
+
 [input]
 
 zoom_out={

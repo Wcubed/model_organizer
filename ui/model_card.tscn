@@ -35,6 +35,22 @@ flat = true
 icon_alignment = 1
 expand_icon = true
 
+[node name="OpenButton" type="Button" parent="VBoxContainer/ImageContainer/CoverImage" unique_id=1006058547]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -24.0
+offset_bottom = 24.0
+grow_horizontal = 0
+scale = Vector2(0.99492526, 0.9889915)
+tooltip_text = "Open folder in default file manager."
+mouse_filter = 1
+icon = ExtResource("2_1133u")
+icon_alignment = 1
+
 [node name="MarginContainer" type="MarginContainer" parent="VBoxContainer" unique_id=1864008009]
 layout_mode = 2
 theme_override_constants/margin_left = 4
@@ -52,9 +68,3 @@ mouse_filter = 1
 text = "Name"
 clip_text = true
 text_overrun_behavior = 1
-
-[node name="OpenButton" type="Button" parent="VBoxContainer/MarginContainer/HBoxContainer" unique_id=1006058547]
-unique_name_in_owner = true
-layout_mode = 2
-tooltip_text = "Open folder in default file manager."
-icon = ExtResource("2_1133u")
