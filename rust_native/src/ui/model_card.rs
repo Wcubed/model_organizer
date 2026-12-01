@@ -1,9 +1,9 @@
 use godot::{
-    classes::{Button, IPanelContainer, Label, PanelContainer},
+    classes::{Button, IPanelContainer, Label, PanelContainer, StyleBox},
     prelude::*,
 };
 
-use crate::{connect_signals, model::RustModel, open_file_in_default_program};
+use crate::{connect_signals, library::Library, model::RustModel, open_file_in_default_program};
 
 #[derive(GodotClass)]
 #[class(init, base = PanelContainer)]
@@ -16,6 +16,13 @@ pub struct ModelCard {
     name: OnReady<Gd<Label>>,
     #[init(node = "%OpenButton")]
     open_button: OnReady<Gd<Button>>,
+    #[init(node = "%CoverImage")]
+    image: OnReady<Gd<Button>>,
+
+    #[init(load = "res://ui/assets/card_panel.tres")]
+    unselected_panel: OnReady<Gd<StyleBox>>,
+    #[init(load = "res://ui/assets/card_panel_highlight.tres")]
+    selected_panel: OnReady<Gd<StyleBox>>,
 }
 
 #[godot_api]
@@ -23,15 +30,24 @@ impl IPanelContainer for ModelCard {
     fn ready(&mut self) {
         connect_signals!(self, [
             self.open_button, pressed => Self::on_open_button_pressed;
+            self.image, pressed => Self::on_image_pressed;
+            Library::singleton(), model_selected => Self::on_model_selection_changed;
         ]);
     }
 }
 
 impl ModelCard {
+    /// Call this once after creating the panel.
     pub fn set_model(&mut self, model: Gd<RustModel>) {
         self.name.set_text(model.bind().name());
 
         self.model = Some(model);
+
+        // Check if we need to be selected.
+        let lib_model = Library::singleton().bind().get_selected_model().cloned();
+        if let Some(lib_model) = lib_model {
+            self.on_model_selection_changed(lib_model);
+        }
     }
 
     pub fn on_open_button_pressed(&mut self) {
@@ -39,5 +55,27 @@ impl ModelCard {
             return;
         };
         open_file_in_default_program(&model.bind().absolute_path());
+    }
+
+    pub fn on_image_pressed(&mut self) {
+        let Some(model) = &self.model else {
+            return;
+        };
+        Library::singleton().bind_mut().select_model(model.clone());
+    }
+
+    pub fn on_model_selection_changed(&mut self, model: Gd<RustModel>) {
+        let Some(own_model) = &self.model else {
+            return;
+        };
+
+        let new_panel = if own_model.bind().path() == model.bind().path() {
+            self.selected_panel.clone()
+        } else {
+            self.unselected_panel.clone()
+        };
+
+        self.base_mut()
+            .add_theme_stylebox_override("panel", &new_panel);
     }
 }

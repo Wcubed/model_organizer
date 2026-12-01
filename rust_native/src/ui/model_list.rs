@@ -14,6 +14,9 @@ struct ModelList {
     scroll: OnReady<Gd<ScrollContainer>>,
     #[init(node = "%ModelContainer")]
     model_container: OnReady<Gd<HFlowContainer>>,
+
+    #[init(load = "res://ui/model_card.tscn")]
+    model_card: OnReady<Gd<PackedScene>>,
 }
 
 #[godot_api]
@@ -31,13 +34,11 @@ impl ModelList {
     fn on_model_search_complete(&mut self) {
         self.clear_models();
 
-        if let Ok(model_scene) = try_load::<PackedScene>("res://ui/model_card.tscn") {
-            for model in Library::singleton().bind().get_search_result() {
-                let mut new_card: Gd<ModelCard> = model_scene.instantiate_as();
-                self.model_container.add_child(&new_card);
+        for model in Library::singleton().bind().get_search_result() {
+            let mut new_card: Gd<ModelCard> = self.model_card.instantiate_as();
+            self.model_container.add_child(&new_card);
 
-                new_card.bind_mut().set_model(model.clone());
-            }
+            new_card.bind_mut().set_model(model.clone());
         }
     }
 

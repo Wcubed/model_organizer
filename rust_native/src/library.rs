@@ -24,6 +24,9 @@ pub struct Library {
     library_dir: Option<AbsolutePath>,
     /// Contains the models after the scan is done.
     models: Vec<Gd<RustModel>>,
+    /// The selected model, if any.
+    selected_model: Option<Gd<RustModel>>,
+
     scan_thread: Option<JoinHandle<Vec<RustModel>>>,
     progress_report: Option<Receiver<ScanProgress>>,
 
@@ -50,6 +53,9 @@ impl Library {
     /// A call to `search_models` has completed.
     #[signal]
     pub fn model_search_complete();
+
+    #[signal]
+    pub fn model_selected(model: Gd<RustModel>);
 
     #[signal]
     pub fn library_dir_path_changed(new_path: String);
@@ -129,6 +135,16 @@ impl Library {
         self.signals().model_search_complete().emit();
     }
 
+    pub fn select_model(&mut self, model: Gd<RustModel>) {
+        self.selected_model = Some(model.clone());
+
+        self.signals().model_selected().emit(&model);
+    }
+
+    pub fn get_selected_model(&self) -> Option<&Gd<RustModel>> {
+        self.selected_model.as_ref()
+    }
+
     /// Starts a scan, if there isn't one ongoing.
     pub fn scan(&mut self) {
         if self.scan_thread.is_some() {
@@ -139,6 +155,9 @@ impl Library {
             return;
         };
 
+        self.models.clear();
+        self.selected_model = None;
+
         let (sender, receiver) = crossbeam::channel::unbounded();
         self.progress_report = Some(receiver);
 
@@ -147,16 +166,12 @@ impl Library {
         self.scan_thread = Some(thread::spawn(|| directory_scan_thread(library_dir, sender)));
     }
 
-    pub fn is_scanning(&self) -> bool {
-        self.scan_thread.is_some()
-    }
-
     /// Call this while [`Self::is_scanning`] returns true.
     fn maybe_join_scan(&mut self) {
         if let Some(thread) = self.scan_thread.take_if(|thread| thread.is_finished()) {
             match thread.join() {
                 Ok(models) => {
-                    self.models = models.into_iter().map(|model| model.to_gd()).collect();
+                    self.models = models.into_iter().map(|model| model.into_gd()).collect();
                 }
                 Err(error) => {
                     godot_error!("Scan thread failed with: {:?}", error);

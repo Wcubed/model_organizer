@@ -67,7 +67,7 @@ impl RustModel {
         }
     }
 
-    pub fn to_gd(self) -> Gd<Self> {
+    pub fn into_gd(self) -> Gd<Self> {
         Gd::from_init_fn(|_| self)
     }
 
