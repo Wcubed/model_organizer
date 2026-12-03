@@ -2,6 +2,7 @@
 
 mod main_panel;
 mod model_card;
+mod model_info_view;
 mod model_list;
 mod model_renderer;
 mod scan_progress_bar;

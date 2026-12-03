@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://dr6ya7ynf5wfp" path="res://ui/Toolbar.tscn" id="2_2k0g6"]
 [ext_resource type="PackedScene" uid="uid://b36dvgy8ker8h" path="res://ui/scan_progress_bar.tscn" id="3_hbvmh"]
 [ext_resource type="PackedScene" uid="uid://be7kpymoy54hg" path="res://ui/model_list.tscn" id="3_qg3oi"]
+[ext_resource type="PackedScene" uid="uid://cu60yffanklgh" path="res://ui/model_info_view.tscn" id="4_umdju"]
 
 [node name="MainPanel" type="MainPanel" unique_id=1193534576]
 anchors_preset = 15
@@ -28,7 +29,7 @@ layout_mode = 2
 [node name="ModelList" parent="HSplitContainer/VBoxContainer" unique_id=662896431 instance=ExtResource("3_qg3oi")]
 layout_mode = 2
 
-[node name="PanelContainer" type="PanelContainer" parent="HSplitContainer" unique_id=1618906680]
+[node name="ModelInfoView" parent="HSplitContainer" unique_id=1764764451 instance=ExtResource("4_umdju")]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.5
