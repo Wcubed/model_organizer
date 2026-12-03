@@ -17,3 +17,4 @@ toml = "1.1.8"
 serde = { version = "1.0.229", features = ["derive"] }
 lexical-sort = "0.3.1"
 fuzzy-cmp = { version = "0.2.0", features = ["hybrid"] }
+itertools = "0.15"

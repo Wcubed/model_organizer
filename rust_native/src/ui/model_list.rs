@@ -2,6 +2,7 @@ use godot::{
     classes::{HFlowContainer, IPanelContainer, PanelContainer, ScrollContainer},
     prelude::*,
 };
+use itertools::{EitherOrBoth, Itertools};
 
 use crate::{connect_signals, library::Library, ui::model_card::ModelCard};
 
@@ -14,15 +15,19 @@ struct ModelList {
     scroll: OnReady<Gd<ScrollContainer>>,
     #[init(node = "%ModelContainer")]
     model_container: OnReady<Gd<HFlowContainer>>,
+    /// List of model cards. So we don't need to go iterate over the
+    /// children of the model container and upcast.
+    model_cards: Vec<Gd<ModelCard>>,
 
     #[init(load = "res://ui/model_card.tscn")]
-    model_card: OnReady<Gd<PackedScene>>,
+    model_card_scene: OnReady<Gd<PackedScene>>,
 }
 
 #[godot_api]
 impl IPanelContainer for ModelList {
     fn ready(&mut self) {
         connect_signals!(self, [
+            Library::singleton(), scan_complete => Self::on_scan_complete;
             Library::singleton(), model_search_complete => Self::on_model_search_complete;
         ]);
 
@@ -31,14 +36,37 @@ impl IPanelContainer for ModelList {
 }
 
 impl ModelList {
-    fn on_model_search_complete(&mut self) {
+    fn on_scan_complete(&mut self) {
         self.clear_models();
 
-        for model in Library::singleton().bind().get_search_result() {
-            let mut new_card: Gd<ModelCard> = self.model_card.instantiate_as();
+        for model in Library::singleton().bind().get_models() {
+            let mut new_card: Gd<ModelCard> = self.model_card_scene.instantiate_as();
             self.model_container.add_child(&new_card);
 
             new_card.bind_mut().set_model(model.clone());
+            self.model_cards.push(new_card);
+        }
+    }
+
+    fn on_model_search_complete(&mut self) {
+        for next in self
+            .model_cards
+            .iter_mut()
+            .zip_longest(Library::singleton().bind().get_search_result())
+        {
+            match next {
+                EitherOrBoth::Both(card, model) => {
+                    card.show();
+                    card.bind_mut().set_model(model.clone());
+                }
+                EitherOrBoth::Left(card) => {
+                    card.hide();
+                }
+                EitherOrBoth::Right(_model) => {
+                    // There are always more or equal cards than models.
+                    godot_error!("More models than cards?");
+                }
+            }
         }
     }
 
@@ -48,5 +76,7 @@ impl ModelList {
         }
         // Reset scroll view.
         self.scroll.set_v_scroll(0);
+
+        self.model_cards.clear();
     }
 }

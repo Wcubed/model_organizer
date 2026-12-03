@@ -41,7 +41,7 @@ impl IPanelContainer for ModelCard {
 }
 
 impl ModelCard {
-    /// Call this once after creating the panel.
+    /// Call this after creating the panel, and whenever the displayed nodes change.
     pub fn set_model(&mut self, model: Gd<RustModel>) {
         self.name.set_text(model.bind().name());
         self.name.set_tooltip_text(model.bind().path().as_str());

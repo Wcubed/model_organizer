@@ -90,6 +90,10 @@ impl Library {
         self.models.len()
     }
 
+    pub fn get_models(&self) -> &[Gd<RustModel>] {
+        &self.models
+    }
+
     /// Returns the models found by the call to `search_models`.
     pub fn get_search_result(&self) -> &[Gd<RustModel>] {
         &self.search_result
