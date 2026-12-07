@@ -7,6 +7,7 @@ use lexical_sort::natural_cmp;
 
 use crate::{
     model::RustModel,
+    normalize_string_for_search,
     paths::{AbsolutePath, RelativePath},
 };
 
@@ -107,19 +108,15 @@ impl Library {
             self.search_result = self.models.clone();
         }
 
-        let lowercase_search = search_str.to_lowercase();
+        let lowercase_search = normalize_string_for_search(search_str);
 
         let mut scored: Vec<(f32, Gd<RustModel>)> = self
             .models
             .iter()
             .cloned()
             .map(|model| {
-                let score = {
-                    hybrid_compare(
-                        &lowercase_search,
-                        &model.bind().path().as_str().to_lowercase(),
-                    )
-                };
+                let score =
+                    { hybrid_compare(&lowercase_search, model.bind().normalized_search_name()) };
 
                 (score, model)
             })
@@ -129,8 +126,8 @@ impl Library {
         // TODO (2026-10-14): Also search the printable files, and add that somehow to the score?
 
         scored.sort_by(|(score, _), (other, _)| {
-            score
-                .partial_cmp(other)
+            other
+                .partial_cmp(score)
                 .expect("We know these floats cannot be NaN")
         });
 

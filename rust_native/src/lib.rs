@@ -72,3 +72,12 @@ macro_rules! connect_signals {
 pub fn open_file_in_default_program(path: &AbsolutePath) {
     Os::singleton().shell_open(path.as_str());
 }
+
+/// Transforms a string into a version that feels more logical to search for.
+pub fn normalize_string_for_search(input: &str) -> String {
+    input
+        .to_lowercase()
+        .replace("_", " ")
+        .replace("-", " ")
+        .replace("+", " ")
+}
