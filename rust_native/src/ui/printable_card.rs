@@ -1,0 +1,84 @@
+use godot::{
+    classes::{Button, HBoxContainer, IPanelContainer, Label, PanelContainer, StyleBox},
+    prelude::*,
+};
+
+use crate::{connect_signals, model::Printable, open_file_in_default_program, paths::AbsolutePath};
+
+#[derive(GodotClass)]
+#[class(init, base = PanelContainer)]
+pub struct PrintableCard {
+    base: Base<PanelContainer>,
+
+    printable: Option<Printable>,
+    /// Absolute path of the model directory that contains this printable.
+    model_dir_path: Option<AbsolutePath>,
+
+    #[init(node = "%NameLabel")]
+    name: OnReady<Gd<Label>>,
+    #[init(node = "%OverlayButtonContainer")]
+    overlay_container: OnReady<Gd<HBoxContainer>>,
+    #[init(node = "%FolderButton")]
+    folder_button: OnReady<Gd<Button>>,
+    #[init(node = "%ExternalButton")]
+    external_button: OnReady<Gd<Button>>,
+    #[init(node = "%RenderedImage")]
+    image: OnReady<Gd<Button>>,
+
+    #[init(load = "res://ui/assets/card_panel.tres")]
+    unselected_panel: OnReady<Gd<StyleBox>>,
+    #[init(load = "res://ui/assets/card_panel_highlight.tres")]
+    selected_panel: OnReady<Gd<StyleBox>>,
+}
+
+#[godot_api]
+impl IPanelContainer for PrintableCard {
+    fn ready(&mut self) {
+        connect_signals!(self, [
+            self.folder_button, pressed => Self::on_folder_button_pressed;
+            self.external_button, pressed => Self::on_external_button_pressed;
+            self.image, pressed => Self::on_image_pressed;
+            self.base(), mouse_entered => Self::on_mouse_entered;
+            self.base(), mouse_exited => Self::on_mouse_exited;
+        ]);
+
+        self.on_mouse_exited();
+    }
+}
+
+impl PrintableCard {
+    /// Call this after creating the panel. Otherwise the printable will not be a real printable.
+    pub fn set_printable(&mut self, printable: Printable, model_path: AbsolutePath) {
+        self.name.set_text(printable.name());
+        self.name.set_tooltip_text(printable.path().as_str());
+
+        self.printable = Some(printable);
+        self.model_dir_path = Some(model_path);
+    }
+
+    fn on_folder_button_pressed(&mut self) {
+        // TODO (2026-12-07): Open in folder, check if dolphin is installed.
+    }
+
+    fn on_external_button_pressed(&mut self) {
+        let (Some(print), Some(absolute_path)) = (&self.printable, &self.model_dir_path) else {
+            return;
+        };
+
+        open_file_in_default_program(&absolute_path.join(print.path()));
+    }
+
+    fn on_image_pressed(&mut self) {
+        // TODO (2026-12-07): Select this printable.
+        // TODO (2026-12-07): Deselect all other printables.
+        // TODO (2026-12-07): On closing of the 3d view, deselect all printables.
+    }
+
+    fn on_mouse_entered(&mut self) {
+        self.overlay_container.show();
+    }
+
+    fn on_mouse_exited(&mut self) {
+        self.overlay_container.hide();
+    }
+}

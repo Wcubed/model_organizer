@@ -3,7 +3,10 @@ use godot::{
     prelude::*,
 };
 
-use crate::{connect_signals, library::Library, model::RustModel, open_file_in_default_program};
+use crate::{
+    connect_signals, library::Library, model::RustModel, open_file_in_default_program,
+    ui::printable_card::PrintableCard,
+};
 
 #[derive(GodotClass)]
 #[class(init, base = PanelContainer)]
@@ -22,6 +25,9 @@ pub struct ModelInfoView {
     scroll: OnReady<Gd<ScrollContainer>>,
     #[init(node = "%PrintableContainer")]
     printable_container: OnReady<Gd<HFlowContainer>>,
+
+    #[init(load = "res://ui/printable_card.tscn")]
+    printable_card_scene: OnReady<Gd<PackedScene>>,
 }
 
 #[godot_api]
@@ -60,6 +66,21 @@ impl ModelInfoView {
 
         self.name_label.set_text(model_r.name());
         self.path_label.set_text(model_r.path().as_str());
+
+        for mut child in self.printable_container.get_children().iter_shared() {
+            child.queue_free();
+        }
+
+        let model_path = model_r.absolute_path();
+
+        for printable in model_r.printables() {
+            let mut new_card: Gd<PrintableCard> = self.printable_card_scene.instantiate_as();
+            self.printable_container.add_child(&new_card);
+
+            new_card
+                .bind_mut()
+                .set_printable(printable.to_owned(), model_path.clone());
+        }
     }
 
     fn on_open_folder_button_pressed(&mut self) {

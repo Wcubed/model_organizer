@@ -2,8 +2,9 @@
 
 [ext_resource type="StyleBox" uid="uid://dsm55rfa1xmm4" path="res://ui/assets/basic_panel.tres" id="1_gcsm8"]
 [ext_resource type="Texture2D" uid="uid://krwk3db78ldi" path="res://ui/assets/Folder.svg" id="2_q3hgl"]
+[ext_resource type="PackedScene" uid="uid://b76k56lpsvxnd" path="res://ui/printable_card.tscn" id="3_644cl"]
 
-[node name="ModelInfoView" type="ModelInfoView" unique_id=1764764451]
+[node name="ModelInfoView" type="ModelInfoView" unique_id=1048827601]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -56,7 +57,13 @@ horizontal_scroll_mode = 0
 vertical_scroll_mode = 2
 scroll_hint_mode = 1
 
-[node name="ModelDisplayContainer" type="HFlowContainer" parent="VBoxContainer/ScrollContainer" unique_id=42171005]
+[node name="PrintableContainer" type="HFlowContainer" parent="VBoxContainer/ScrollContainer" unique_id=42171005]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="PrintableCard" parent="VBoxContainer/ScrollContainer/PrintableContainer" unique_id=1677806285 instance=ExtResource("3_644cl")]
+layout_mode = 2
+
+[node name="PrintableCard2" parent="VBoxContainer/ScrollContainer/PrintableContainer" unique_id=2123565231 instance=ExtResource("3_644cl")]
+layout_mode = 2

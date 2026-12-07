@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -37,18 +37,6 @@ impl RustModel {
         // TODO (2026-10-11): Request re-rendering the printables.
         self.config.default_orientation = orientation;
         self.save_config();
-    }
-
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub fn path(&self) -> &RelativePath {
-        &self.path
-    }
-
-    pub fn absolute_path(&self) -> AbsolutePath {
-        self.library_root.join(&self.path)
     }
 }
 
@@ -129,7 +117,12 @@ impl RustModel {
                         continue;
                     }
 
+                    let Some(file_name) = relative_path.file_name() else {
+                        continue;
+                    };
+
                     self.printables.push(Printable {
+                        name: file_name.to_string(),
                         path: relative_path,
                         rendered_image_path: None,
                     });
@@ -149,12 +142,41 @@ impl RustModel {
                 .join_str(CONFIG_FILE_NAME),
         );
     }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn path(&self) -> &RelativePath {
+        &self.path
+    }
+
+    pub fn absolute_path(&self) -> AbsolutePath {
+        self.library_root.join(&self.path)
+    }
+
+    pub fn printables(&self) -> &[Printable] {
+        &self.printables
+    }
 }
 
-#[derive(Debug, Eq)]
-struct Printable {
+#[derive(Debug, Eq, Clone)]
+pub struct Printable {
+    name: String,
+    /// Path inside the model directory.
     path: RelativePath,
+    /// Rendered image path inside the model directory.
     rendered_image_path: Option<RelativePath>,
+}
+
+impl Printable {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn path(&self) -> &RelativePath {
+        &self.path
+    }
 }
 
 impl PartialEq for Printable {
