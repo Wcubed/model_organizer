@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://be7kpymoy54hg"]
 
+[ext_resource type="StyleBox" uid="uid://dsm55rfa1xmm4" path="res://ui/assets/basic_panel.tres" id="1_qfjuh"]
 [ext_resource type="PackedScene" uid="uid://bewt4od0yhro6" path="res://ui/model_card.tscn" id="1_ynr8l"]
 
 [node name="ModelList" type="ModelList" unique_id=662896431]
@@ -10,6 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+theme_override_styles/panel = ExtResource("1_qfjuh")
 
 [node name="ScrollContainer" type="ScrollContainer" parent="." unique_id=1495943683]
 unique_name_in_owner = true

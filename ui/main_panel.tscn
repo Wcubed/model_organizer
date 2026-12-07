@@ -31,8 +31,6 @@ layout_mode = 2
 
 [node name="ModelInfoView" parent="HSplitContainer" unique_id=1764764451 instance=ExtResource("4_umdju")]
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.5
 
 [node name="ScanProgressBar" parent="." unique_id=2012622497 instance=ExtResource("3_hbvmh")]
 visible = false
