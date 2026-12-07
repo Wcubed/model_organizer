@@ -1,6 +1,6 @@
 use camino::Utf8PathBuf;
 use godot::{
-    classes::{Button, FileDialog, IPanelContainer, Label, LineEdit, PanelContainer},
+    classes::{Button, FileDialog, IPanelContainer, Label, LineEdit, PanelContainer, Timer},
     prelude::*,
 };
 
@@ -21,6 +21,8 @@ struct Toolbar {
     search_edit: OnReady<Gd<LineEdit>>,
     #[init(node = "%AmountLabel")]
     amount_label: OnReady<Gd<Label>>,
+    #[init(node = "%SearchEditDebounce")]
+    search_edit_timer: OnReady<Gd<Timer>>,
 
     #[init(node = "FolderDialog")]
     folder_dialog: OnReady<Gd<FileDialog>>,
@@ -37,8 +39,10 @@ impl IPanelContainer for Toolbar {
             self.path_button, pressed => Self::on_path_button_pressed;
             self.reload_button, pressed => Self::on_reload_button_pressed;
             self.clear_button, pressed => Self::on_clear_button_pressed;
+            self.search_edit, text_changed => Self::on_search_edit_text_changed;
             self.search_edit, text_submitted => Self::on_search_edit_submitted;
             self.folder_dialog, dir_selected => Self::on_dir_selected;
+            self.search_edit_timer, timeout => Self::on_search_edit_timer_timeout;
         ]);
     }
 }
@@ -90,7 +94,15 @@ impl Toolbar {
         self.run_search();
     }
 
+    fn on_search_edit_text_changed(&mut self, _new_text: GString) {
+        self.search_edit_timer.start();
+    }
+
     fn on_search_edit_submitted(&mut self, _new_text: GString) {
+        self.run_search();
+    }
+
+    fn on_search_edit_timer_timeout(&mut self) {
         self.run_search();
     }
 }

@@ -52,3 +52,8 @@ show_hidden_files = true
 use_native_dialog = true
 folder_creation_enabled = false
 deleting_enabled = false
+
+[node name="SearchEditDebounce" type="Timer" parent="." unique_id=1523893277]
+unique_name_in_owner = true
+wait_time = 0.3
+one_shot = true
