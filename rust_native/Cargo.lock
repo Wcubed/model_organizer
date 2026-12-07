@@ -150,12 +150,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "distance"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d9d8664cf849d7d0f3114a3a387d2f5e4303176d746d5a951aaddc66dfe9240"
-
-[[package]]
 name = "either"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -182,15 +176,6 @@ name = "foldhash"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
-
-[[package]]
-name = "fuzzy-cmp"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3fa8863503406835198342f26f68795818c76318e9a6d616a09b0beef7a5061d"
-dependencies = [
- "distance",
-]
 
 [[package]]
 name = "gdextension-api"
@@ -574,13 +559,13 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "crossbeam",
- "fuzzy-cmp",
  "glam 0.31.1",
  "godot",
  "itertools",
  "lexical-sort",
  "lib3mf-core",
  "serde",
+ "simsearch",
  "toml",
 ]
 
@@ -653,6 +638,21 @@ name = "simd-adler32"
 version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e320a6c5ad31d271ad523dcf3ad13e2767ad8b1cb8f047f75a8aeaf8da139da2"
+
+[[package]]
+name = "simsearch"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9100df46c8621c12a949ad4f64793600d28b56a07d60d9f5b68b876651d5c570"
+dependencies = [
+ "strsim",
+]
+
+[[package]]
+name = "strsim"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "syn"

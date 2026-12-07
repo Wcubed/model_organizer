@@ -1,19 +1,21 @@
 use std::thread::{self, JoinHandle};
 
 use crossbeam::channel::{Receiver, Sender};
-use fuzzy_cmp::hybrid_compare;
 use godot::{prelude::*, tools::get_autoload_by_name};
 use lexical_sort::natural_cmp;
+use simsearch::Index;
 
 use crate::{
     model::RustModel,
-    normalize_string_for_search,
     paths::{AbsolutePath, RelativePath},
 };
 
 pub const IGNORED_EXTENSIONS: &[&str] = &["zip", "rar", "moa", "md", "txt"];
 pub const PRINTABLE_EXTENSIONS: &[&str] = &["stl", "obj", "3mf"];
 pub const CONFIG_FILE_NAME: &str = "config.moa";
+
+/// Threshold between 0 and 1 above which a search result will be displayed.
+pub const SEARCH_THRESHOLD: f64 = 0.6;
 
 /// Library holding all the models.
 /// Meant to be auto-loaded.
@@ -25,6 +27,9 @@ pub struct Library {
     library_dir: Option<AbsolutePath>,
     /// Contains the models after the scan is done.
     models: Vec<Gd<RustModel>>,
+    /// Search index based on model paths, indexes into `models`.
+    search_index: Index<usize>,
+
     /// The selected model, if any.
     selected_model: Option<Gd<RustModel>>,
 
@@ -106,33 +111,17 @@ impl Library {
     pub fn search_models(&mut self, search_str: &str) {
         if search_str.is_empty() {
             self.search_result = self.models.clone();
+            return;
         }
 
-        let lowercase_search = normalize_string_for_search(search_str);
+        let results = self.search_index.search(search_str);
 
-        let mut scored: Vec<(f32, Gd<RustModel>)> = self
-            .models
+        self.search_result = results
             .iter()
+            .filter(|hit| hit.score >= SEARCH_THRESHOLD)
+            .filter_map(|hit| self.models.get(hit.id))
             .cloned()
-            .map(|model| {
-                let score =
-                    { hybrid_compare(&lowercase_search, model.bind().normalized_search_name()) };
-
-                (score, model)
-            })
-            .filter(|(score, _)| *score > 0.0)
             .collect();
-
-        // TODO (2026-10-14): Also search the printable files, and add that somehow to the score?
-
-        scored.sort_by(|(score, _), (other, _)| {
-            other
-                .partial_cmp(score)
-                .expect("We know these floats cannot be NaN")
-        });
-
-        // TODO (2026-10-14): There is probably a better way than allocating 2 vectors. But this works.
-        self.search_result = scored.into_iter().map(|(_, model)| model).collect();
         self.signals().model_search_complete().emit();
     }
 
@@ -172,7 +161,24 @@ impl Library {
         if let Some(thread) = self.scan_thread.take_if(|thread| thread.is_finished()) {
             match thread.join() {
                 Ok(models) => {
-                    self.models = models.into_iter().map(|model| model.into_gd()).collect();
+                    let mut search_index = Index::with_options(
+                        simsearch::Options::new()
+                            .case_sensitive(false)
+                            // Don't limit the results.
+                            .limit(usize::MAX)
+                            // Count these characters as word separators for searching.
+                            .separators(['/', '\\', '_', '-', '+']),
+                    );
+
+                    self.models = models
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, model)| {
+                            search_index.insert(index, model.path().as_str());
+                            model.into_gd()
+                        })
+                        .collect();
+                    self.search_index = search_index;
                 }
                 Err(error) => {
                     godot_error!("Scan thread failed with: {:?}", error);

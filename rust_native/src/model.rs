@@ -1,12 +1,11 @@
 use std::collections::BTreeSet;
 
-use camino::{Utf8Path, Utf8PathBuf};
+use camino::Utf8PathBuf;
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     library::{CONFIG_FILE_NAME, PRINTABLE_EXTENSIONS, matches_extension},
-    normalize_string_for_search,
     paths::{AbsolutePath, RelativePath},
 };
 
@@ -15,8 +14,6 @@ use crate::{
 #[class(base=RefCounted, no_init)]
 pub struct RustModel {
     name: String,
-    /// Name/path as used in fuzzy search.
-    normalized_search_name: String,
     path: RelativePath,
     library_root: AbsolutePath,
     config: ModelConfig,
@@ -47,11 +44,9 @@ impl RustModel {
     pub fn new(path: RelativePath, library_root: AbsolutePath) -> Self {
         // The name of the model is the directory name (yes you get it by calling 'file_name').
         let name = path.file_name().unwrap_or("no name").to_string();
-        let normalized_search_name = normalize_string_for_search(path.as_str());
 
         Self {
             name,
-            normalized_search_name,
             path,
             library_root,
             config: ModelConfig::default(),
@@ -150,10 +145,6 @@ impl RustModel {
 
     pub fn name(&self) -> &str {
         &self.name
-    }
-
-    pub fn normalized_search_name(&self) -> &str {
-        &self.normalized_search_name
     }
 
     pub fn path(&self) -> &RelativePath {
