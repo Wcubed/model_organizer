@@ -9,6 +9,7 @@ mod model;
 mod paths;
 mod stl;
 mod threemf;
+mod thumbnails;
 mod ui;
 
 struct RustNativeExtension;

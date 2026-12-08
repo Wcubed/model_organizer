@@ -3,7 +3,10 @@ use godot::{
     prelude::*,
 };
 
-use crate::{connect_signals, model::Printable, open_file_in_default_program, paths::AbsolutePath};
+use crate::{
+    connect_signals, library::Library, model::Printable, open_file_in_default_program,
+    paths::AbsolutePath,
+};
 
 #[derive(GodotClass)]
 #[class(init, base = PanelContainer)]
@@ -57,7 +60,13 @@ impl PrintableCard {
     }
 
     fn on_folder_button_pressed(&mut self) {
-        // TODO (2026-12-07): Open in folder, check if dolphin is installed.
+        let (Some(print), Some(absolute_path)) = (&self.printable, &self.model_dir_path) else {
+            return;
+        };
+
+        Library::singleton()
+            .bind()
+            .select_file_in_file_manager(&absolute_path.join(print.path()));
     }
 
     fn on_external_button_pressed(&mut self) {

@@ -1,7 +1,7 @@
 use std::thread::{self, JoinHandle};
 
 use crossbeam::channel::{Receiver, Sender};
-use godot::{prelude::*, tools::get_autoload_by_name};
+use godot::{classes::Os, prelude::*, tools::get_autoload_by_name};
 use lexical_sort::natural_cmp;
 use simsearch::Index;
 
@@ -38,10 +38,22 @@ pub struct Library {
 
     /// Result of a call to `search_models`.
     search_result: Vec<Gd<RustModel>>,
+
+    /// If we want to "open folder and select file" on linux, we need to fall back to doing it manually.
+    /// True if dolphin file manager is available on the system.
+    dolphin_is_installed: bool,
 }
 
 #[godot_api]
 impl INode for Library {
+    fn ready(&mut self) {
+        let mut os = Os::singleton();
+        if os.get_name() == "Linux" {
+            let result = os.execute("dolphin", &array!["--v"].to_packed_array());
+            self.dolphin_is_installed = result == 0;
+        }
+    }
+
     fn process(&mut self, _delta: f32) {
         // See if we are scanning, and update if so.
         self.maybe_join_scan();
@@ -188,6 +200,25 @@ impl Library {
 
             self.progress_report = None;
             self.signals().scan_complete().emit();
+        }
+    }
+
+    pub fn select_file_in_file_manager(&self, file: &AbsolutePath) {
+        if self.dolphin_is_installed {
+            // The window by default does not come to the foreground due to focus-stealing prevention.
+            // To fix this, on dolphin:
+            // - go to "more actions -> Configure special window settings..."
+            // - Add "Focus stealing prevention": "Force", "None"
+            // Now dolphin will come to the foreground when activated.
+            Os::singleton().create_process(
+                "dolphin",
+                &array!["--select", file.as_str()].to_packed_array(),
+            );
+        } else {
+            Os::singleton()
+                .shell_show_in_file_manager_ex(file.as_str())
+                .open_folder(false)
+                .done();
         }
     }
 }
