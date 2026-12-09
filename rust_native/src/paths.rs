@@ -94,6 +94,10 @@ impl RelativePath {
         Self(self.0.with_extension(arg))
     }
 
+    pub fn extension(&self) -> Option<&str> {
+        self.0.extension()
+    }
+
     pub fn file_name(&self) -> Option<&str> {
         self.0.file_name()
     }

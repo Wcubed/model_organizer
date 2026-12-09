@@ -12,6 +12,7 @@ use crate::{
 
 pub const IGNORED_EXTENSIONS: &[&str] = &["zip", "rar", "moa", "md", "txt"];
 pub const PRINTABLE_EXTENSIONS: &[&str] = &["stl", "obj", "3mf"];
+pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp"];
 pub const CONFIG_FILE_NAME: &str = "config.moa";
 
 /// Threshold between 0 and 1 above which a search result will be displayed.
@@ -321,6 +322,16 @@ fn scan_dir_for_models(
 /// Checks if the extension of the path is contained in the given list.
 /// Expects the extensions list in lowercase, without the dot.
 pub fn matches_extension(path: &AbsolutePath, extensions: &[&str]) -> bool {
+    let Some(ext) = path.extension() else {
+        return false;
+    };
+
+    extensions.contains(&ext.to_lowercase().as_str())
+}
+
+/// Checks if the extension of the path is contained in the given list.
+/// Expects the extensions list in lowercase, without the dot.
+pub fn matches_extension_relative(path: &RelativePath, extensions: &[&str]) -> bool {
     let Some(ext) = path.extension() else {
         return false;
     };

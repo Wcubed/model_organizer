@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     image_utils::ImageUtils,
-    library::{CONFIG_FILE_NAME, PRINTABLE_EXTENSIONS, matches_extension},
+    library::{
+        CONFIG_FILE_NAME, IMAGE_EXTENSIONS, PRINTABLE_EXTENSIONS, matches_extension,
+        matches_extension_relative,
+    },
     paths::{AbsolutePath, RelativePath},
 };
 
@@ -156,7 +159,25 @@ impl Model {
         }
 
         // No selected image, or invalid image.
-        // TODO (2026-12-09): Find image.
+        // Check images that are not yet matched with printables.
+        if let Some(cover_path) = self
+            .misc_files
+            .iter()
+            .find(|path| matches_extension_relative(path, IMAGE_EXTENSIONS))
+        {
+            self.found_cover_image = Some(self.absolute_path().join(cover_path));
+            return;
+        }
+
+        // No loose covers, check images matched with printables.
+        let sorted_images: BTreeSet<&RelativePath> = self
+            .printables
+            .iter()
+            .filter_map(|printable| printable.rendered_image_path.as_ref())
+            .collect();
+        if let Some(cover_path) = sorted_images.first() {
+            self.found_cover_image = Some(self.absolute_path().join(cover_path));
+        }
     }
 
     fn save_config(&self) {
@@ -255,16 +276,18 @@ impl ModelConfig {
                 toml::from_str(replaced_contents).ok()
             })
             .unwrap_or_default();
-
-        // The godot version of the stl viewer put prefix slashes in the paths.
-        // But that would make us see it as an absolute path, instead of relative, so we remove it if we see it.
-        if let Some(path) = &mut config.cover_image_override
-            && path.starts_with("/")
-        {
-            *path = path
-                .strip_prefix("/")
-                .expect("Just checked, it has the prefix.")
-                .to_path_buf();
+        if let Some(path) = &mut config.cover_image_override {
+            if path.starts_with("/") {
+                // The godot version of the stl viewer put prefix slashes in the paths.
+                // But that would make us see it as an absolute path, instead of relative, so we remove it if we see it.
+                *path = path
+                    .strip_prefix("/")
+                    .expect("Just checked, it has the prefix.")
+                    .to_path_buf();
+            } else if path.as_str() == "" {
+                // An empty path counts as"not a path".
+                config.cover_image_override = None;
+            }
         }
 
         config

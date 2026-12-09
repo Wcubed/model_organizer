@@ -26,7 +26,7 @@ impl ImageUtils {
 
     /// Loads image from disk. And caches for the next load.
     pub fn load_and_cache_image(&mut self, path: &AbsolutePath) -> Option<Gd<ImageTexture>> {
-        if let Some(image) = self.images.get(&path) {
+        if let Some(image) = self.images.get(path) {
             // TODO (2026-12-09): Reload if image on disk is newer?
             return Some(image.clone());
         }
