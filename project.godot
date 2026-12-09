@@ -26,7 +26,7 @@ driver/driver="Dummy"
 [autoload]
 
 LibraryGlobal="*uid://b5qavlpl6hhx3"
-ThumbnailsGlobal="*uid://ph63hhxbn6wl"
+ImageUtilsGlobal="*uid://ph63hhxbn6wl"
 
 [display]
 

@@ -12,7 +12,7 @@ use crate::{
 // TODO (2026-10-11): After implementing the missing stuff: rename this one to "model" and refactor the inevatable problems in godot.
 #[derive(GodotClass)]
 #[class(base=RefCounted, no_init)]
-pub struct RustModel {
+pub struct Model {
     name: String,
     path: RelativePath,
     library_root: AbsolutePath,
@@ -23,7 +23,7 @@ pub struct RustModel {
 }
 
 #[godot_api]
-impl RustModel {
+impl Model {
     #[func]
     fn set_cover_image_override(&mut self, path: GString) {
         let new_path = Utf8PathBuf::from(&path.to_string());
@@ -40,7 +40,7 @@ impl RustModel {
     }
 }
 
-impl RustModel {
+impl Model {
     pub fn new(path: RelativePath, library_root: AbsolutePath) -> Self {
         // The name of the model is the directory name (yes you get it by calling 'file_name').
         let name = path.file_name().unwrap_or("no name").to_string();
@@ -176,6 +176,10 @@ impl Printable {
 
     pub fn path(&self) -> &RelativePath {
         &self.path
+    }
+
+    pub fn image_path(&self) -> &Option<RelativePath> {
+        &self.rendered_image_path
     }
 }
 

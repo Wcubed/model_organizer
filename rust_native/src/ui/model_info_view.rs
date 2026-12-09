@@ -4,7 +4,7 @@ use godot::{
 };
 
 use crate::{
-    connect_signals, library::Library, model::RustModel, open_file_in_default_program,
+    connect_signals, library::Library, model::Model, open_file_in_default_program,
     ui::printable_card::PrintableCard,
 };
 
@@ -13,7 +13,7 @@ use crate::{
 pub struct ModelInfoView {
     base: Base<PanelContainer>,
 
-    model: Option<Gd<RustModel>>,
+    model: Option<Gd<Model>>,
 
     #[init(node = "%Name")]
     name_label: OnReady<Gd<Label>>,
@@ -57,7 +57,7 @@ impl ModelInfoView {
         }
     }
 
-    fn on_model_selected(&mut self, model: Gd<RustModel>) {
+    fn on_model_selected(&mut self, model: Gd<Model>) {
         self.clear_all();
 
         self.model = Some(model.clone());

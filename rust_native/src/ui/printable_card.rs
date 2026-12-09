@@ -1,11 +1,15 @@
 use godot::{
-    classes::{Button, HBoxContainer, IPanelContainer, Label, PanelContainer, StyleBox},
+    classes::{
+        Button, HBoxContainer, IPanelContainer, Image, ImageTexture, Label, PanelContainer,
+        StyleBox,
+    },
+    global::Error,
     prelude::*,
 };
 
 use crate::{
-    connect_signals, library::Library, model::Printable, open_file_in_default_program,
-    paths::AbsolutePath,
+    connect_signals, image_utils::ImageUtils, library::Library, model::Printable,
+    open_file_in_default_program, paths::AbsolutePath,
 };
 
 #[derive(GodotClass)]
@@ -54,6 +58,14 @@ impl PrintableCard {
     pub fn set_printable(&mut self, printable: Printable, model_path: AbsolutePath) {
         self.name.set_text(printable.name());
         self.name.set_tooltip_text(printable.path().as_str());
+
+        if let Some(image_path) = printable.image_path() {
+            let absolute = model_path.join(image_path);
+
+            if let Some(icon) = ImageUtils::singleton().bind_mut().load_image(absolute) {
+                self.image.set_button_icon(&icon);
+            }
+        }
 
         self.printable = Some(printable);
         self.model_dir_path = Some(model_path);

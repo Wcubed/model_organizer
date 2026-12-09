@@ -3,14 +3,14 @@ use godot::{
     prelude::*,
 };
 
-use crate::{connect_signals, library::Library, model::RustModel, open_file_in_default_program};
+use crate::{connect_signals, library::Library, model::Model, open_file_in_default_program};
 
 #[derive(GodotClass)]
 #[class(init, base = PanelContainer)]
 pub struct ModelCard {
     base: Base<PanelContainer>,
 
-    model: Option<Gd<RustModel>>,
+    model: Option<Gd<Model>>,
 
     #[init(node = "%Name")]
     name: OnReady<Gd<Label>>,
@@ -42,7 +42,7 @@ impl IPanelContainer for ModelCard {
 
 impl ModelCard {
     /// Call this after creating the panel, and whenever the displayed nodes change.
-    pub fn set_model(&mut self, model: Gd<RustModel>) {
+    pub fn set_model(&mut self, model: Gd<Model>) {
         self.name.set_text(model.bind().name());
         self.name.set_tooltip_text(model.bind().path().as_str());
 
@@ -69,7 +69,7 @@ impl ModelCard {
         Library::singleton().bind_mut().select_model(model.clone());
     }
 
-    fn on_model_selection_changed(&mut self, model: Gd<RustModel>) {
+    fn on_model_selection_changed(&mut self, model: Gd<Model>) {
         let Some(own_model) = &self.model else {
             return;
         };

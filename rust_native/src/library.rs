@@ -6,7 +6,7 @@ use lexical_sort::natural_cmp;
 use simsearch::Index;
 
 use crate::{
-    model::RustModel,
+    model::Model,
     paths::{AbsolutePath, RelativePath},
 };
 
@@ -26,18 +26,18 @@ pub struct Library {
 
     library_dir: Option<AbsolutePath>,
     /// Contains the models after the scan is done.
-    models: Vec<Gd<RustModel>>,
+    models: Vec<Gd<Model>>,
     /// Search index based on model paths, indexes into `models`.
     search_index: Index<usize>,
 
     /// The selected model, if any.
-    selected_model: Option<Gd<RustModel>>,
+    selected_model: Option<Gd<Model>>,
 
-    scan_thread: Option<JoinHandle<Vec<RustModel>>>,
+    scan_thread: Option<JoinHandle<Vec<Model>>>,
     progress_report: Option<Receiver<ScanProgress>>,
 
     /// Result of a call to `search_models`.
-    search_result: Vec<Gd<RustModel>>,
+    search_result: Vec<Gd<Model>>,
 
     /// If we want to "open folder and select file" on linux, we need to fall back to doing it manually.
     /// True if dolphin file manager is available on the system.
@@ -73,7 +73,7 @@ impl Library {
     pub fn model_search_complete();
 
     #[signal]
-    pub fn model_selected(model: Gd<RustModel>);
+    pub fn model_selected(model: Gd<Model>);
 
     #[signal]
     pub fn library_dir_path_changed(new_path: String);
@@ -108,12 +108,12 @@ impl Library {
         self.models.len()
     }
 
-    pub fn get_models(&self) -> &[Gd<RustModel>] {
+    pub fn get_models(&self) -> &[Gd<Model>] {
         &self.models
     }
 
     /// Returns the models found by the call to `search_models`.
-    pub fn get_search_result(&self) -> &[Gd<RustModel>] {
+    pub fn get_search_result(&self) -> &[Gd<Model>] {
         &self.search_result
     }
 
@@ -137,13 +137,13 @@ impl Library {
         self.signals().model_search_complete().emit();
     }
 
-    pub fn select_model(&mut self, model: Gd<RustModel>) {
+    pub fn select_model(&mut self, model: Gd<Model>) {
         self.selected_model = Some(model.clone());
 
         self.signals().model_selected().emit(&model);
     }
 
-    pub fn get_selected_model(&self) -> Option<&Gd<RustModel>> {
+    pub fn get_selected_model(&self) -> Option<&Gd<Model>> {
         self.selected_model.as_ref()
     }
 
@@ -224,10 +224,7 @@ impl Library {
 }
 
 /// Scans the given directory for models. Then passes the model paths to the model scanning thread.
-fn directory_scan_thread(
-    library_dir: AbsolutePath,
-    progress: Sender<ScanProgress>,
-) -> Vec<RustModel> {
+fn directory_scan_thread(library_dir: AbsolutePath, progress: Sender<ScanProgress>) -> Vec<Model> {
     let (sender, receiver) = crossbeam::channel::unbounded();
 
     let library_root = library_dir.clone();
@@ -250,11 +247,11 @@ fn model_scan_thread(
     model_receiver: Receiver<RelativePath>,
     library_root: AbsolutePath,
     progress: Sender<ScanProgress>,
-) -> Vec<RustModel> {
+) -> Vec<Model> {
     let mut models = vec![];
 
     while let Ok(path) = model_receiver.recv() {
-        let mut model = RustModel::new(path, library_root.clone());
+        let mut model = Model::new(path, library_root.clone());
         model.scan_model_dir();
         models.push(model);
         let _ = progress.send(ScanProgress::ScannedModel);
