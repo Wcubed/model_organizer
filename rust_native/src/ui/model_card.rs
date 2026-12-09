@@ -3,7 +3,10 @@ use godot::{
     prelude::*,
 };
 
-use crate::{connect_signals, library::Library, model::Model, open_file_in_default_program};
+use crate::{
+    connect_signals, image_utils::ImageUtils, library::Library, model::Model,
+    open_file_in_default_program,
+};
 
 #[derive(GodotClass)]
 #[class(init, base = PanelContainer)]
@@ -45,6 +48,15 @@ impl ModelCard {
     pub fn set_model(&mut self, model: Gd<Model>) {
         self.name.set_text(model.bind().name());
         self.name.set_tooltip_text(model.bind().path().as_str());
+
+        // Get the relevant image.
+        if let Some(path) = model.bind().cover_image_path()
+            && let Some(image) = ImageUtils::singleton()
+                .bind_mut()
+                .load_and_cache_image(path)
+        {
+            self.image.set_button_icon(&image);
+        }
 
         self.model = Some(model);
 

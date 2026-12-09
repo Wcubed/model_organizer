@@ -5,6 +5,7 @@ use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    image_utils::ImageUtils,
     library::{CONFIG_FILE_NAME, PRINTABLE_EXTENSIONS, matches_extension},
     paths::{AbsolutePath, RelativePath},
 };
@@ -17,6 +18,7 @@ pub struct Model {
     path: RelativePath,
     library_root: AbsolutePath,
     config: ModelConfig,
+    found_cover_image: Option<AbsolutePath>,
 
     printables: Vec<Printable>,
     misc_files: BTreeSet<RelativePath>,
@@ -49,6 +51,7 @@ impl Model {
             name,
             path,
             library_root,
+            found_cover_image: None,
             config: ModelConfig::default(),
             printables: vec![],
             misc_files: BTreeSet::new(),
@@ -83,6 +86,8 @@ impl Model {
         }
 
         self.printables.sort();
+
+        self.find_cover_image();
     }
 
     fn scan_model_subdir(&mut self, dir: &AbsolutePath, root_model_dir: &AbsolutePath) {
@@ -134,6 +139,26 @@ impl Model {
         }
     }
 
+    /// Selects a logical cover image. Is the override if configured,
+    /// otherwise selects the first image it finds.
+    fn find_cover_image(&mut self) {
+        if let Some(selected_path) = &self.config.cover_image_override
+            && let Ok(relative_path) = RelativePath::new(selected_path)
+        {
+            // User has selected an image.
+            let path = self.absolute_path().join(&relative_path);
+
+            if path.exists() {
+                self.found_cover_image = Some(path);
+                // Selected image exists.
+                return;
+            }
+        }
+
+        // No selected image, or invalid image.
+        // TODO (2026-12-09): Find image.
+    }
+
     fn save_config(&self) {
         self.config.save(
             &self
@@ -157,6 +182,10 @@ impl Model {
 
     pub fn printables(&self) -> &[Printable] {
         &self.printables
+    }
+
+    pub fn cover_image_path(&self) -> &Option<AbsolutePath> {
+        &self.found_cover_image
     }
 }
 
@@ -210,22 +239,35 @@ struct ModelConfig {
 
 impl ModelConfig {
     fn load_or_default(path: &AbsolutePath) -> Self {
-        std::fs::read_to_string(path.inner())
+        let mut config: ModelConfig = std::fs::read_to_string(path.inner())
             .ok()
             .and_then(|contents| {
                 // Change from the old format to the new.
                 let replaced_contents = &contents
                     .replace(
-                        "[main]\ndefault_orientation=0",
+                        "[main]\n\ndefault_orientation=0",
                         "default_orientation = \"Z\"",
                     )
                     .replace(
-                        "[main]\ndefault_orientation=1",
+                        "[main]\n\ndefault_orientation=1",
                         "default_orientation = \"Y\"",
                     );
                 toml::from_str(replaced_contents).ok()
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+
+        // The godot version of the stl viewer put prefix slashes in the paths.
+        // But that would make us see it as an absolute path, instead of relative, so we remove it if we see it.
+        if let Some(path) = &mut config.cover_image_override
+            && path.starts_with("/")
+        {
+            *path = path
+                .strip_prefix("/")
+                .expect("Just checked, it has the prefix.")
+                .to_path_buf();
+        }
+
+        config
     }
 
     fn save(&self, path: &AbsolutePath) {

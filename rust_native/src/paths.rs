@@ -57,6 +57,10 @@ impl AbsolutePath {
     pub fn as_str(&self) -> &str {
         self.0.as_str()
     }
+
+    pub fn exists(&self) -> bool {
+        self.0.exists()
+    }
 }
 
 /// Guaranteed to be a relative path.
