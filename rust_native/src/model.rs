@@ -5,7 +5,7 @@ use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    image_utils::ImageUtils,
+    image_utils::create_thumbnail_if_needed,
     library::{
         CONFIG_FILE_NAME, IMAGE_EXTENSIONS, PRINTABLE_EXTENSIONS, matches_extension,
         matches_extension_relative,
@@ -91,6 +91,9 @@ impl Model {
         self.printables.sort();
 
         self.find_cover_image();
+        if let Some(cover_image) = &self.found_cover_image {
+            let _ = create_thumbnail_if_needed(cover_image);
+        }
     }
 
     fn scan_model_subdir(&mut self, dir: &AbsolutePath, root_model_dir: &AbsolutePath) {

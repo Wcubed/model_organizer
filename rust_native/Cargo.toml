@@ -20,3 +20,15 @@ lexical-sort = "0.3.1"
 itertools = "0.16"
 simsearch = "0.4.0"
 blake3 = "1.8.9"
+image = "0.25.10"
+anyhow = "1.0.105"
+
+[profile.dev.package.godot]
+# Godot dependency specifically does not compile with release optimizations during development,
+# So we get more info when we accidentally double-access something.
+opt-level = 0
+
+[profile.dev.package."*"]
+# Dependencies compile with release optimizations during development.
+# Otherwise things like scaling images takes an absolute age.
+opt-level = 3

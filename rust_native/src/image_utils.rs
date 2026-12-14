@@ -1,5 +1,6 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::OnceLock};
 
+use anyhow::Result;
 use camino::Utf8Path;
 use godot::{
     classes::{DirAccess, Image, ImageTexture, Os},
@@ -7,11 +8,14 @@ use godot::{
     prelude::*,
     tools::get_autoload_by_name,
 };
+use image::{ImageReader, imageops::FilterType};
 
 use crate::paths::AbsolutePath;
 
 /// Size of the generated thumbnails.
-const THUMBNAIL_SIZE: usize = 300;
+const THUMBNAIL_SIZE: u32 = 300;
+
+static THUMNAIL_CACHE_DIR: OnceLock<AbsolutePath> = OnceLock::new();
 
 /// Creates and stores thumbnails.
 /// Meant to be auto-loaded.
@@ -20,7 +24,6 @@ const THUMBNAIL_SIZE: usize = 300;
 pub struct ImageUtils {
     base: Base<Node>,
 
-    thumbnail_cache_dir: AbsolutePath,
     thumbnails: HashMap<AbsolutePath, Gd<ImageTexture>>,
 }
 
@@ -32,16 +35,22 @@ impl INode for ImageUtils {
             .expect("User data dir should be an absolute path")
             .join_str("cover_images");
 
+        THUMNAIL_CACHE_DIR.get_or_init(|| thumbnail_cache_dir);
+
         Self {
             base,
-            thumbnail_cache_dir,
             thumbnails: HashMap::new(),
         }
     }
 
     fn ready(&mut self) {
         // Make sure the cache dir exists.
-        DirAccess::make_dir_recursive_absolute(self.thumbnail_cache_dir.as_str());
+        DirAccess::make_dir_recursive_absolute(
+            THUMNAIL_CACHE_DIR
+                .get()
+                .expect("Should have been initialized")
+                .as_str(),
+        );
     }
 }
 
@@ -51,49 +60,29 @@ impl ImageUtils {
     }
 
     /// Loads image from disk. And caches for the next load.
-    pub fn load_and_cache_image(&mut self, path: &AbsolutePath) -> Option<Gd<ImageTexture>> {
+    /// Not save to call from a rust thread.
+    pub fn load_and_cache_image(&mut self, image_path: &AbsolutePath) -> Option<Gd<ImageTexture>> {
         // Check the in-memory cache.
-        if let Some(image) = self.thumbnails.get(path) {
+        if let Some(image) = self.thumbnails.get(image_path) {
             // TODO (2026-12-09): Reload if image on disk is newer?
             return Some(image.clone());
         }
 
-        // Check the thumbnail cache.
-        let hash = blake3::hash(path.as_str().as_bytes()).to_hex();
-        let cache_path = self
-            .thumbnail_cache_dir
-            .join_str(&hash)
-            .with_extension("png");
-
-        if cache_path.exists() {
-            // TODO (2026-12-09): Recreate thumbnail if original file is newer?
-            let mut image = Image::new_gd();
-            let result = image.load(path.as_str());
-
-            if result == Error::OK
-                && let Some(texture) = ImageTexture::create_from_image(&image)
-            {
-                // Cached thumbnail is ok.
-                self.thumbnails.insert(path.to_owned(), texture.clone());
-                return Some(texture);
-            }
+        if create_thumbnail_if_needed(image_path).is_err() {
+            // Thumbnail failure.
+            return None;
         }
 
-        // Nothing cached, or cached thumbnail not ok. Load original.
         let mut image = Image::new_gd();
-        let result = image.load(path.as_str());
+        let result = image.load(get_cache_path_for_image(image_path).as_str());
 
-        if result == Error::OK {
-            // Create thumbnail.
-            fit_image_proportional(&mut image);
-            // Save thumbnail in the cache for next time.
-            image.save_png(cache_path.as_str());
-
-            if let Some(texture) = ImageTexture::create_from_image(&image) {
-                self.thumbnails.insert(path.to_owned(), texture.clone());
-
-                return Some(texture);
-            }
+        if result == Error::OK
+            && let Some(texture) = ImageTexture::create_from_image(&image)
+        {
+            // Cached thumbnail is ok.
+            self.thumbnails
+                .insert(image_path.to_owned(), texture.clone());
+            return Some(texture);
         }
 
         // Failure.
@@ -101,20 +90,29 @@ impl ImageUtils {
     }
 }
 
-/// Scales the given image to fit into the THUMBNAIL_SIZE.
-fn fit_image_proportional(image: &mut Image) {
-    let mut new_height = THUMBNAIL_SIZE as i32;
-    let mut new_width = THUMBNAIL_SIZE as i32;
+fn get_cache_path_for_image(image_path: &AbsolutePath) -> AbsolutePath {
+    let hash = blake3::hash(image_path.as_str().as_bytes()).to_hex();
+    THUMNAIL_CACHE_DIR
+        .get()
+        .expect("Should have been initialized")
+        .join_str(&hash)
+        .with_extension("png")
+}
 
-    if image.get_height() > image.get_width() {
-        // Fit height
-        let scale = THUMBNAIL_SIZE as f32 / image.get_height() as f32;
-        new_width = (image.get_width() as f32 * scale) as i32;
-    } else {
-        // Fit width
-        let scale = THUMBNAIL_SIZE as f32 / image.get_width() as f32;
-        new_height = (image.get_height() as f32 * scale) as i32;
+/// Creates a thumbnail from the given image if possible / needed.
+/// This makes no godot calls and is save to call from a rust thread.
+pub fn create_thumbnail_if_needed(image_path: &AbsolutePath) -> Result<()> {
+    let cache_path = get_cache_path_for_image(image_path);
+
+    if cache_path.exists() {
+        // TODO (2026-12-14): Check if original file is newer?
+        // Nothing to do.
+        return Ok(());
     }
 
-    image.resize(new_width, new_height);
+    let mut image = ImageReader::open(image_path.as_str())?.decode()?;
+    image = image.resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, FilterType::Triangle);
+    image.save(cache_path.as_str())?;
+
+    Ok(())
 }

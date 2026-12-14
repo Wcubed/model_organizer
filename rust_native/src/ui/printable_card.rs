@@ -1,9 +1,5 @@
 use godot::{
-    classes::{
-        Button, HBoxContainer, IPanelContainer, Image, ImageTexture, Label, PanelContainer,
-        StyleBox,
-    },
-    global::Error,
+    classes::{Button, HBoxContainer, IPanelContainer, Label, PanelContainer, StyleBox},
     prelude::*,
 };
 
