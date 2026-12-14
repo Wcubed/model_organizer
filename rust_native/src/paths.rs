@@ -4,6 +4,11 @@ use std::{
 };
 
 use camino::{ReadDirUtf8, Utf8DirEntry, Utf8Path, Utf8PathBuf};
+use godot::{
+    classes::class_macros::{meta, private::virtuals::ZipReader::GString, sys::VariantType},
+    meta::{GodotConvert, ToGodot, shape::GodotShape},
+    register::info::ParamMetadata,
+};
 use lexical_sort::natural_cmp;
 
 /// Guaranteed to be an absolute path.

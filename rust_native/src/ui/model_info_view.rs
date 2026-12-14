@@ -1,5 +1,8 @@
 use godot::{
-    classes::{Button, HFlowContainer, IPanelContainer, Label, PanelContainer, ScrollContainer},
+    classes::{
+        Button, HFlowContainer, IPanelContainer, Label, PanelContainer, ScrollContainer,
+        object::ConnectFlags,
+    },
     prelude::*,
 };
 
@@ -73,13 +76,22 @@ impl ModelInfoView {
 
         let model_path = model_r.absolute_path();
 
-        for printable in model_r.printables() {
+        for (index, printable) in model_r.printables().iter().enumerate() {
             let mut new_card: Gd<PrintableCard> = self.printable_card_scene.instantiate_as();
+            new_card
+                .signals()
+                .selected()
+                .builder()
+                .flags(ConnectFlags::DEFERRED)
+                .connect_other_mut(self, Self::on_printable_selected);
+
             self.printable_container.add_child(&new_card);
 
-            new_card
-                .bind_mut()
-                .set_printable(printable.to_owned(), model_path.clone());
+            new_card.bind_mut().set_printable(
+                printable.to_owned(),
+                model_path.clone(),
+                index as u32,
+            );
         }
     }
 
@@ -89,5 +101,19 @@ impl ModelInfoView {
         };
 
         open_file_in_default_program(&model.bind().absolute_path());
+    }
+
+    fn on_printable_selected(&mut self, index: u32) {
+        for (child_index, mut child) in self
+            .printable_container
+            .get_children()
+            .iter_shared()
+            .filter_map(|child| child.try_cast::<PrintableCard>().ok())
+            .enumerate()
+        {
+            child
+                .bind_mut()
+                .mark_selected(child_index == index as usize);
+        }
     }
 }

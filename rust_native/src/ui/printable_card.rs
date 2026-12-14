@@ -16,6 +16,8 @@ pub struct PrintableCard {
     printable: Option<Printable>,
     /// Absolute path of the model directory that contains this printable.
     model_dir_path: Option<AbsolutePath>,
+    /// The place of this printable in the displayed list.
+    list_index: u32,
 
     #[init(node = "%NameLabel")]
     name: OnReady<Gd<Label>>,
@@ -49,9 +51,20 @@ impl IPanelContainer for PrintableCard {
     }
 }
 
+#[godot_api]
+impl PrintableCard {
+    #[signal]
+    pub fn selected(index: u32);
+}
+
 impl PrintableCard {
     /// Call this after creating the panel. Otherwise the printable will not be a real printable.
-    pub fn set_printable(&mut self, printable: Printable, model_path: AbsolutePath) {
+    pub fn set_printable(
+        &mut self,
+        printable: Printable,
+        model_path: AbsolutePath,
+        list_index: u32,
+    ) {
         self.name.set_text(printable.name());
         self.name.set_tooltip_text(printable.path().as_str());
 
@@ -68,6 +81,7 @@ impl PrintableCard {
 
         self.printable = Some(printable);
         self.model_dir_path = Some(model_path);
+        self.list_index = list_index;
     }
 
     fn on_folder_button_pressed(&mut self) {
@@ -89,9 +103,8 @@ impl PrintableCard {
     }
 
     fn on_image_pressed(&mut self) {
-        // TODO (2026-12-07): Select this printable.
-        // TODO (2026-12-07): Deselect all other printables.
-        // TODO (2026-12-07): On closing of the 3d view, deselect all printables.
+        let index = self.list_index;
+        self.signals().selected().emit(index);
     }
 
     fn on_mouse_entered(&mut self) {
@@ -100,5 +113,16 @@ impl PrintableCard {
 
     fn on_mouse_exited(&mut self) {
         self.overlay_container.hide();
+    }
+
+    pub fn mark_selected(&mut self, selected: bool) {
+        let new_panel = if selected {
+            self.selected_panel.clone()
+        } else {
+            self.unselected_panel.clone()
+        };
+
+        self.base_mut()
+            .add_theme_stylebox_override("panel", &new_panel);
     }
 }
