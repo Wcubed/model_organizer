@@ -22,10 +22,6 @@ impl IPanelContainer for MainPanel {
             Library::singleton(), library_dir_path_changed => Self::save_settings;
         ]);
 
-        // TODO (2026-10-14): Make sure image cache dir is created.
-        // TODO (2026-10-14): Load settings.
-        // TODO (2026-10-14): Create library struct based on settings.
-        // TODO (2026-10-14): Start the library scan.
         self.load_settings();
         Library::singleton().bind_mut().scan();
     }

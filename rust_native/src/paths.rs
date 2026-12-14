@@ -54,6 +54,12 @@ impl AbsolutePath {
         self.0.extension()
     }
 
+    /// Changes the file extension.
+    /// No `.` is needed. So use: `png`.
+    pub fn with_extension(&self, extension: &str) -> Self {
+        Self(self.0.with_extension(extension))
+    }
+
     pub fn as_str(&self) -> &str {
         self.0.as_str()
     }
