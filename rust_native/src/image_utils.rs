@@ -10,7 +10,7 @@ use godot::{
 };
 use image::{ImageReader, imageops::FilterType};
 
-use crate::paths::AbsolutePath;
+use crate::{paths::AbsolutePath, threemf::load_3mf_thumbnail};
 
 /// Size of the generated thumbnails.
 const THUMBNAIL_SIZE: u32 = 300;
@@ -110,7 +110,13 @@ pub fn create_thumbnail_if_needed(image_path: &AbsolutePath) -> Result<()> {
         return Ok(());
     }
 
-    let mut image = ImageReader::open(image_path.as_str())?.decode()?;
+    let mut image = if image_path.extension() == Some("3mf") {
+        // 3mf files usually include thumbnail images.
+        load_3mf_thumbnail(image_path)?
+    } else {
+        ImageReader::open(image_path.as_str())?.decode()?
+    };
+
     image = image.resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, FilterType::Triangle);
     image.save(cache_path.as_str())?;
 

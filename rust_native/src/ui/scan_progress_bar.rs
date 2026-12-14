@@ -21,7 +21,7 @@ struct ScanProgressBar {
     #[init(node = "%ProgressBar")]
     progress_bar: OnReady<Gd<TextureProgressBar>>,
     #[init(node = "%AmountLabel")]
-    label: OnReady<Gd<Label>>,
+    amount_label: OnReady<Gd<Label>>,
 }
 
 #[godot_api]
@@ -48,7 +48,7 @@ impl IPanelContainer for ScanProgressBar {
 
         let percentage = self.models_scanned as f64 / self.models_found.max(1) as f64;
         self.progress_bar.set_value(percentage);
-        self.label
+        self.amount_label
             .set_text(&format!("{}/{}", self.models_scanned, self.models_found).to_gstring());
     }
 }
@@ -62,7 +62,7 @@ impl ScanProgressBar {
         self.models_scanned = 0;
 
         self.progress_bar.set_value(0.0);
-        self.label.set_text("0/0");
+        self.amount_label.set_text("0/0");
     }
 
     fn on_scan_complete(&mut self) {

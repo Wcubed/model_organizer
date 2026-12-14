@@ -1,16 +1,21 @@
-use std::io::Cursor;
+use std::{fs::File, io::Cursor, str::FromStr};
 
+use anyhow::{Result, bail};
+use camino::{Utf8Path, Utf8PathBuf};
 use glam::{Mat4, Vec3};
 use godot::{
-    classes::{ArrayMesh, FileAccess, mesh::PrimitiveType},
+    classes::{ArrayMesh, mesh::PrimitiveType},
     global::Error,
     prelude::*,
 };
+use image::{DynamicImage, ImageFormat, ImageReader};
 use lib3mf_core::{
-    Geometry, Lib3mfError, Model, Vertex,
+    Geometry, Model, Vertex,
     archive::{ArchiveReader, ZipArchiver, find_model_path},
     parser::parse_model,
 };
+
+use crate::paths::AbsolutePath;
 
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
@@ -28,12 +33,9 @@ impl ThreemfLoader {
     /// Returns ArrayMesh or an integer to indicate error.
     #[func]
     fn load_from_file(path: GString) -> Variant {
-        let bytes = FileAccess::get_file_as_bytes(&path);
-        if bytes.is_empty() {
-            return FileAccess::get_open_error().to_variant();
-        }
+        let path = Utf8PathBuf::from_str(&path.to_string()).expect("Infalible");
 
-        match load_3mf_from_buffer(bytes) {
+        match load_3mf_geometry(&path) {
             Ok(mesh) => mesh.to_variant(),
             Err(error) => {
                 godot_print!("Failed to load 3mf: {}", error);
@@ -43,12 +45,44 @@ impl ThreemfLoader {
     }
 }
 
-fn load_3mf_from_buffer(bytes: PackedByteArray) -> Result<Gd<ArrayMesh>, Lib3mfError> {
-    let mut archive = ZipArchiver::new(Cursor::new(bytes.as_slice()))?;
+fn load_3mf_model(path: &Utf8Path) -> Result<(lib3mf_core::Model, ZipArchiver<File>)> {
+    let file = File::open(path.as_str())?;
 
+    let mut archive = ZipArchiver::new(file)?;
     let model_path = find_model_path(&mut archive)?;
     let model_data = archive.read_entry(&model_path)?;
     let model = parse_model(Cursor::new(model_data))?;
+
+    Ok((model, archive))
+}
+
+pub fn load_3mf_thumbnail(path: &AbsolutePath) -> Result<DynamicImage> {
+    let file = File::open(path.as_str())?;
+    let mut archive = ZipArchiver::new(file)?;
+    let model_settings_file = "Metadata/model_settings.config";
+    if archive.entry_exists(model_settings_file)
+        && let Ok(content) = archive.read_entry(model_settings_file)
+        && let Ok(settings) = lib3mf_core::parser::bambu_config::parse_model_settings(&content)
+    {
+        for plate in settings.plates {
+            godot_print!("{:?}", plate.thumbnail_file);
+            if let Some(thumbnail_path) = plate.thumbnail_file
+                && let Ok(format) = ImageFormat::from_path(&thumbnail_path)
+                && let Ok(thumbnail_content) = archive.read_entry(&thumbnail_path)
+                && let Ok(image) =
+                    ImageReader::with_format(Cursor::new(thumbnail_content), format).decode()
+            {
+                // Got an image.
+                return Ok(image);
+            }
+        }
+    }
+
+    bail!("No image in the 3mf file");
+}
+
+fn load_3mf_geometry(path: &Utf8Path) -> Result<Gd<ArrayMesh>> {
+    let (model, mut archive) = load_3mf_model(path)?;
 
     let mut mesh = ArrayMesh::new_gd();
 

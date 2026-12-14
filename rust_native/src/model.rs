@@ -78,13 +78,19 @@ impl Model {
 
         for printable in &mut self.printables {
             // See if there is a render of this printable.
-            // TODO (2026-04-10): Encode the file extension in the render, so you can have an stl and 3mf with the same base name.
+            // TODO (2026-04-10): Encode the file extension in the render, so you can have an stl and 3mf with the same base name?
             // TODO (2026-04-10): Migrate to that new system.
-            let render_path = printable.path.with_extension("png");
 
-            if self.misc_files.remove(&render_path) {
-                // Render file is present.
-                printable.rendered_image_path = Some(render_path);
+            if printable.path().extension() == Some("3mf") {
+                // A 3mf file ususally includes its own render image.
+                printable.rendered_image_path = Some(printable.path().clone());
+            } else {
+                let render_path = printable.path.with_extension("png");
+
+                if self.misc_files.remove(&render_path) {
+                    // Render file is present.
+                    printable.rendered_image_path = Some(render_path);
+                }
             }
         }
 
