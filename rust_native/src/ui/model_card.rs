@@ -53,7 +53,7 @@ impl ModelCard {
         if let Some(path) = model.bind().cover_image_path()
             && let Some(image) = ImageUtils::singleton()
                 .bind_mut()
-                .load_and_cache_image(path)
+                .load_and_cache_image_thumbnail(path)
         {
             self.image.set_button_icon(&image);
         }

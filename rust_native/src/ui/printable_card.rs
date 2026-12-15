@@ -16,8 +16,6 @@ pub struct PrintableCard {
     printable: Option<Printable>,
     /// Absolute path of the model directory that contains this printable.
     model_dir_path: Option<AbsolutePath>,
-    /// The place of this printable in the displayed list.
-    list_index: u32,
 
     #[init(node = "%NameLabel")]
     name: OnReady<Gd<Label>>,
@@ -52,19 +50,11 @@ impl IPanelContainer for PrintableCard {
 }
 
 #[godot_api]
-impl PrintableCard {
-    #[signal]
-    pub fn selected(index: u32);
-}
+impl PrintableCard {}
 
 impl PrintableCard {
     /// Call this after creating the panel. Otherwise the printable will not be a real printable.
-    pub fn set_printable(
-        &mut self,
-        printable: Printable,
-        model_path: AbsolutePath,
-        list_index: u32,
-    ) {
+    pub fn set_printable(&mut self, printable: Printable, model_path: AbsolutePath) {
         self.name.set_text(printable.name());
         self.name.set_tooltip_text(printable.path().as_str());
 
@@ -73,7 +63,7 @@ impl PrintableCard {
 
             if let Some(icon) = ImageUtils::singleton()
                 .bind_mut()
-                .load_and_cache_image(&absolute)
+                .load_and_cache_image_thumbnail(&absolute)
             {
                 self.image.set_button_icon(&icon);
             }
@@ -81,7 +71,6 @@ impl PrintableCard {
 
         self.printable = Some(printable);
         self.model_dir_path = Some(model_path);
-        self.list_index = list_index;
     }
 
     fn on_folder_button_pressed(&mut self) {
@@ -102,10 +91,7 @@ impl PrintableCard {
         open_file_in_default_program(&absolute_path.join(print.path()));
     }
 
-    fn on_image_pressed(&mut self) {
-        let index = self.list_index;
-        self.signals().selected().emit(index);
-    }
+    fn on_image_pressed(&mut self) {}
 
     fn on_mouse_entered(&mut self) {
         self.overlay_container.show();

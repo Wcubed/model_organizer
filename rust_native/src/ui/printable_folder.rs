@@ -1,0 +1,63 @@
+use godot::{
+    classes::{HFlowContainer, IVBoxContainer, Label, VBoxContainer},
+    prelude::*,
+};
+
+use crate::{
+    model::Printable,
+    paths::{AbsolutePath, RelativePath},
+    ui::printable_card::PrintableCard,
+};
+
+#[derive(GodotClass)]
+#[class(init, base = VBoxContainer)]
+pub struct PrintableFolder {
+    base: Base<VBoxContainer>,
+
+    #[init(node = "%PathLabel")]
+    name: OnReady<Gd<Label>>,
+    #[init(node = "%PrintableContainer")]
+    printables: OnReady<Gd<HFlowContainer>>,
+
+    #[init(load = "res://ui/printable_card.tscn")]
+    printable_card_scene: OnReady<Gd<PackedScene>>,
+}
+
+#[godot_api]
+impl IVBoxContainer for PrintableFolder {
+    fn ready(&mut self) {
+        self.name.set_text("");
+
+        for mut child in self.printables.get_children().iter_shared() {
+            child.queue_free();
+        }
+    }
+}
+
+impl PrintableFolder {
+    pub fn set_printables(
+        &mut self,
+        folder: &RelativePath,
+        printables: &[Printable],
+        model_path: &AbsolutePath,
+    ) {
+        for mut child in self.printables.get_children().iter_shared() {
+            child.queue_free();
+        }
+
+        self.name.set_text(folder.as_str());
+        if folder.as_str().is_empty() {
+            self.name.hide();
+        }
+
+        for printable in printables {
+            let mut new_card: Gd<PrintableCard> = self.printable_card_scene.instantiate_as();
+
+            self.printables.add_child(&new_card);
+
+            new_card
+                .bind_mut()
+                .set_printable(printable.to_owned(), model_path.clone());
+        }
+    }
+}

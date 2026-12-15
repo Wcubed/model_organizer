@@ -1,6 +1,6 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,8 @@ pub struct Model {
     config: ModelConfig,
     found_cover_image: Option<AbsolutePath>,
 
-    printables: Vec<Printable>,
+    /// Printables sorted by folder. Printables in the model root are listed under an empty folder path.
+    printables: BTreeMap<RelativePath, Vec<Printable>>,
     misc_files: BTreeSet<RelativePath>,
 }
 
@@ -56,7 +57,7 @@ impl Model {
             library_root,
             found_cover_image: None,
             config: ModelConfig::default(),
-            printables: vec![],
+            printables: BTreeMap::new(),
             misc_files: BTreeSet::new(),
         }
     }
@@ -76,25 +77,29 @@ impl Model {
 
         self.scan_model_subdir(&root_path, &root_path);
 
-        for printable in &mut self.printables {
-            // See if there is a render of this printable.
-            // TODO (2026-04-10): Encode the file extension in the render, so you can have an stl and 3mf with the same base name?
-            // TODO (2026-04-10): Migrate to that new system.
+        for (_, list) in &mut self.printables {
+            for printable in list {
+                // See if there is a render of this printable.
+                // TODO (2026-04-10): Encode the file extension in the render, so you can have an stl and 3mf with the same base name?
+                // TODO (2026-04-10): Migrate to that new system.
 
-            if printable.path().extension() == Some("3mf") {
-                // A 3mf file ususally includes its own render image.
-                printable.rendered_image_path = Some(printable.path().clone());
-            } else {
-                let render_path = printable.path.with_extension("png");
+                if printable.path().extension() == Some("3mf") {
+                    // A 3mf file ususally includes its own render image.
+                    printable.rendered_image_path = Some(printable.path().clone());
+                } else {
+                    let render_path = printable.path.with_extension("png");
 
-                if self.misc_files.remove(&render_path) {
-                    // Render file is present.
-                    printable.rendered_image_path = Some(render_path);
+                    if self.misc_files.remove(&render_path) {
+                        // Render file is present.
+                        printable.rendered_image_path = Some(render_path);
+                    }
                 }
             }
         }
 
-        self.printables.sort();
+        for (_, list) in self.printables.iter_mut() {
+            list.sort();
+        }
 
         self.find_cover_image();
         if let Some(cover_image) = &self.found_cover_image {
@@ -117,14 +122,14 @@ impl Model {
                 };
 
                 if matches_extension(&path, PRINTABLE_EXTENSIONS) {
+                    let parent = relative_path.parent().unwrap_or_else(|| {
+                        RelativePath::new(Utf8Path::new("")).expect("Always a relative path")
+                    });
+
                     // Printable file.
                     // Guard against broken thingyverse weirdness, where there are sometimes
                     // corrupted stl files in the images directory. Especially happens with files shared via torrents.
-                    if relative_path
-                        .parent()
-                        .map(|parent| parent.ends_with("images"))
-                        == Some(true)
-                    {
+                    if parent.ends_with("images") {
                         // Likely not printable.
                         continue;
                     }
@@ -138,11 +143,14 @@ impl Model {
                         continue;
                     };
 
-                    self.printables.push(Printable {
+                    let printable = Printable {
                         name: file_name.to_string(),
                         path: relative_path,
                         rendered_image_path: None,
-                    });
+                    };
+
+                    let list = self.printables.entry(parent).or_default();
+                    list.push(printable);
                 } else {
                     // Not a printable file.
                     self.misc_files.insert(relative_path);
@@ -181,7 +189,8 @@ impl Model {
         // No loose covers, check images matched with printables.
         let sorted_images: BTreeSet<&RelativePath> = self
             .printables
-            .iter()
+            .values()
+            .flat_map(|list| list.iter())
             .filter_map(|printable| printable.rendered_image_path.as_ref())
             .collect();
         if let Some(cover_path) = sorted_images.first() {
@@ -210,7 +219,7 @@ impl Model {
         self.library_root.join(&self.path)
     }
 
-    pub fn printables(&self) -> &[Printable] {
+    pub fn printables(&self) -> &BTreeMap<RelativePath, Vec<Printable>> {
         &self.printables
     }
 

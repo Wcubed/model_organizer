@@ -1,14 +1,14 @@
 use godot::{
     classes::{
         Button, HFlowContainer, IPanelContainer, Label, PanelContainer, ScrollContainer,
-        object::ConnectFlags,
+        VBoxContainer,
     },
     prelude::*,
 };
 
 use crate::{
     connect_signals, library::Library, model::Model, open_file_in_default_program,
-    ui::printable_card::PrintableCard,
+    ui::printable_folder::PrintableFolder,
 };
 
 #[derive(GodotClass)]
@@ -26,11 +26,11 @@ pub struct ModelInfoView {
     open_folder_button: OnReady<Gd<Button>>,
     #[init(node = "%ScrollContainer")]
     scroll: OnReady<Gd<ScrollContainer>>,
-    #[init(node = "%PrintableContainer")]
-    printable_container: OnReady<Gd<HFlowContainer>>,
+    #[init(node = "%PrintableFolders")]
+    printable_folders: OnReady<Gd<VBoxContainer>>,
 
-    #[init(load = "res://ui/printable_card.tscn")]
-    printable_card_scene: OnReady<Gd<PackedScene>>,
+    #[init(load = "res://ui/printable_folder.tscn")]
+    printable_folder_scene: OnReady<Gd<PackedScene>>,
 }
 
 #[godot_api]
@@ -55,7 +55,7 @@ impl ModelInfoView {
         self.path_label.set_text("");
         self.scroll.set_v_scroll(0);
 
-        for mut child in self.printable_container.get_children().iter_shared() {
+        for mut child in self.printable_folders.get_children().iter_shared() {
             child.queue_free();
         }
     }
@@ -70,28 +70,19 @@ impl ModelInfoView {
         self.name_label.set_text(model_r.name());
         self.path_label.set_text(model_r.path().as_str());
 
-        for mut child in self.printable_container.get_children().iter_shared() {
+        for mut child in self.printable_folders.get_children().iter_shared() {
             child.queue_free();
         }
 
         let model_path = model_r.absolute_path();
 
-        for (index, printable) in model_r.printables().iter().enumerate() {
-            let mut new_card: Gd<PrintableCard> = self.printable_card_scene.instantiate_as();
-            new_card
-                .signals()
-                .selected()
-                .builder()
-                .flags(ConnectFlags::DEFERRED)
-                .connect_other_mut(self, Self::on_printable_selected);
+        for (folder_path, printables) in model_r.printables() {
+            let mut new_folder: Gd<PrintableFolder> = self.printable_folder_scene.instantiate_as();
 
-            self.printable_container.add_child(&new_card);
-
-            new_card.bind_mut().set_printable(
-                printable.to_owned(),
-                model_path.clone(),
-                index as u32,
-            );
+            self.printable_folders.add_child(&new_folder);
+            new_folder
+                .bind_mut()
+                .set_printables(folder_path, printables, &model_path);
         }
     }
 
@@ -101,19 +92,5 @@ impl ModelInfoView {
         };
 
         open_file_in_default_program(&model.bind().absolute_path());
-    }
-
-    fn on_printable_selected(&mut self, index: u32) {
-        for (child_index, mut child) in self
-            .printable_container
-            .get_children()
-            .iter_shared()
-            .filter_map(|child| child.try_cast::<PrintableCard>().ok())
-            .enumerate()
-        {
-            child
-                .bind_mut()
-                .mark_selected(child_index == index as usize);
-        }
     }
 }

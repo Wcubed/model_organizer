@@ -6,5 +6,6 @@ mod model_info_view;
 mod model_list;
 mod model_renderer;
 mod printable_card;
+mod printable_folder;
 mod scan_progress_bar;
 mod toolbar;

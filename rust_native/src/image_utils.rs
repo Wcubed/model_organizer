@@ -59,9 +59,12 @@ impl ImageUtils {
         get_autoload_by_name("ImageUtilsGlobal")
     }
 
-    /// Loads image from disk. And caches for the next load.
+    /// Loads image thumbnail from disk. And caches for the next load.
     /// Not save to call from a rust thread.
-    pub fn load_and_cache_image(&mut self, image_path: &AbsolutePath) -> Option<Gd<ImageTexture>> {
+    pub fn load_and_cache_image_thumbnail(
+        &mut self,
+        image_path: &AbsolutePath,
+    ) -> Option<Gd<ImageTexture>> {
         // Check the in-memory cache.
         if let Some(image) = self.thumbnails.get(image_path) {
             // TODO (2026-12-09): Reload if image on disk is newer?
