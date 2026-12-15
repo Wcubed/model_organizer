@@ -1,24 +1,29 @@
 [gd_scene format=3 uid="uid://ckwf8n7a083ip"]
 
 [ext_resource type="PackedScene" uid="uid://b76k56lpsvxnd" path="res://ui/printable_card.tscn" id="1_2sp70"]
+[ext_resource type="StyleBox" uid="uid://herl200qgivh" path="res://ui/assets/main_background.tres" id="1_mllcv"]
 
 [node name="PrintableFolder" type="PrintableFolder" unique_id=1135986657]
-size_flags_horizontal = 3
+theme_override_styles/panel = ExtResource("1_mllcv")
 
-[node name="PathLabel" type="Label" parent="." unique_id=669356556]
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1185092110]
+layout_mode = 2
+
+[node name="PathLabel" type="Label" parent="VBoxContainer" unique_id=669356556]
 unique_name_in_owner = true
 layout_mode = 2
 text = "path label"
 
-[node name="PrintableContainer" type="HFlowContainer" parent="." unique_id=1836420464]
+[node name="HSeparator" type="HSeparator" parent="VBoxContainer" unique_id=660568153]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="PrintableCard" parent="PrintableContainer" unique_id=1677806285 instance=ExtResource("1_2sp70")]
+[node name="PrintableContainer" type="HFlowContainer" parent="VBoxContainer" unique_id=1836420464]
+unique_name_in_owner = true
 layout_mode = 2
 
-[node name="PrintableCard2" parent="PrintableContainer" unique_id=1462494901 instance=ExtResource("1_2sp70")]
+[node name="PrintableCard" parent="VBoxContainer/PrintableContainer" unique_id=1677806285 instance=ExtResource("1_2sp70")]
 layout_mode = 2
 
-[node name="HSeparator" type="HSeparator" parent="." unique_id=423163797]
+[node name="PrintableCard2" parent="VBoxContainer/PrintableContainer" unique_id=1462494901 instance=ExtResource("1_2sp70")]
 layout_mode = 2

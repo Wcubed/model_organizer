@@ -1,5 +1,5 @@
 use godot::{
-    classes::{HFlowContainer, IVBoxContainer, Label, VBoxContainer},
+    classes::{HFlowContainer, HSeparator, IPanelContainer, Label, PanelContainer},
     prelude::*,
 };
 
@@ -10,12 +10,14 @@ use crate::{
 };
 
 #[derive(GodotClass)]
-#[class(init, base = VBoxContainer)]
+#[class(init, base = PanelContainer)]
 pub struct PrintableFolder {
-    base: Base<VBoxContainer>,
+    base: Base<PanelContainer>,
 
     #[init(node = "%PathLabel")]
     name: OnReady<Gd<Label>>,
+    #[init(node = "%HSeparator")]
+    separator: OnReady<Gd<HSeparator>>,
     #[init(node = "%PrintableContainer")]
     printables: OnReady<Gd<HFlowContainer>>,
 
@@ -24,7 +26,7 @@ pub struct PrintableFolder {
 }
 
 #[godot_api]
-impl IVBoxContainer for PrintableFolder {
+impl IPanelContainer for PrintableFolder {
     fn ready(&mut self) {
         self.name.set_text("");
 
@@ -47,7 +49,9 @@ impl PrintableFolder {
 
         self.name.set_text(folder.as_str());
         if folder.as_str().is_empty() {
+            // Root folder, no need to display a path.
             self.name.hide();
+            self.separator.hide();
         }
 
         for printable in printables {

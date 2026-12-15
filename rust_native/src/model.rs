@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     image_utils::create_thumbnail_if_needed,
     library::{
-        CONFIG_FILE_NAME, IMAGE_EXTENSIONS, PRINTABLE_EXTENSIONS, matches_extension,
-        matches_extension_relative,
+        CONFIG_FILE_NAME, IMAGE_EXTENSIONS, PRINTABLE_EXTENSIONS, WORD_SEPARATORS,
+        matches_extension, matches_extension_relative,
     },
     paths::{AbsolutePath, RelativePath},
 };
@@ -49,7 +49,8 @@ impl Model {
 impl Model {
     pub fn new(path: RelativePath, library_root: AbsolutePath) -> Self {
         // The name of the model is the directory name (yes you get it by calling 'file_name').
-        let name = path.file_name().unwrap_or("no name").to_string();
+        let mut name = path.file_name().unwrap_or("no name").to_string();
+        name = name.replace(WORD_SEPARATORS, " ");
 
         Self {
             name,
@@ -77,7 +78,7 @@ impl Model {
 
         self.scan_model_subdir(&root_path, &root_path);
 
-        for (_, list) in &mut self.printables {
+        for list in self.printables.values_mut() {
             for printable in list {
                 // See if there is a render of this printable.
                 // TODO (2026-04-10): Encode the file extension in the render, so you can have an stl and 3mf with the same base name?

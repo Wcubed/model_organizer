@@ -65,7 +65,6 @@ pub fn load_3mf_thumbnail(path: &AbsolutePath) -> Result<DynamicImage> {
         && let Ok(settings) = lib3mf_core::parser::bambu_config::parse_model_settings(&content)
     {
         for plate in settings.plates {
-            godot_print!("{:?}", plate.thumbnail_file);
             if let Some(thumbnail_path) = plate.thumbnail_file
                 && let Ok(format) = ImageFormat::from_path(&thumbnail_path)
                 && let Ok(thumbnail_content) = archive.read_entry(&thumbnail_path)

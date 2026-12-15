@@ -21,6 +21,7 @@ layout_mode = 2
 
 [node name="PanelContainer" type="PanelContainer" parent="VBoxContainer" unique_id=304497171]
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_styles/panel = ExtResource("1_gcsm8")
 
 [node name="VBoxContainer" type="VBoxContainer" parent="VBoxContainer/PanelContainer" unique_id=61434204]
@@ -54,7 +55,7 @@ theme_override_colors/font_color = Color(0.581033, 0.58103293, 0.5810329, 1)
 text = "Path"
 autowrap_mode = 3
 
-[node name="ScrollContainer" type="ScrollContainer" parent="VBoxContainer" unique_id=364656747]
+[node name="ScrollContainer" type="ScrollContainer" parent="VBoxContainer/PanelContainer/VBoxContainer" unique_id=364656747]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
@@ -63,13 +64,14 @@ horizontal_scroll_mode = 0
 vertical_scroll_mode = 2
 scroll_hint_mode = 1
 
-[node name="PrintableFolders" type="VBoxContainer" parent="VBoxContainer/ScrollContainer" unique_id=1840948667]
+[node name="PrintableFolders" type="VBoxContainer" parent="VBoxContainer/PanelContainer/VBoxContainer/ScrollContainer" unique_id=1840948667]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 8
 
-[node name="PrintableFolder2" parent="VBoxContainer/ScrollContainer/PrintableFolders" unique_id=1135986657 instance=ExtResource("3_644cl")]
+[node name="PrintableFolder2" parent="VBoxContainer/PanelContainer/VBoxContainer/ScrollContainer/PrintableFolders" unique_id=1135986657 instance=ExtResource("3_644cl")]
 layout_mode = 2
 
-[node name="PrintableFolder" parent="VBoxContainer/ScrollContainer/PrintableFolders" unique_id=631746807 instance=ExtResource("3_644cl")]
+[node name="PrintableFolder" parent="VBoxContainer/PanelContainer/VBoxContainer/ScrollContainer/PrintableFolders" unique_id=631746807 instance=ExtResource("3_644cl")]
 layout_mode = 2

@@ -15,6 +15,9 @@ pub const PRINTABLE_EXTENSIONS: &[&str] = &["stl", "obj", "3mf"];
 pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp"];
 pub const CONFIG_FILE_NAME: &str = "config.moa";
 
+/// What counts as a word separator (as in, gets replaced with space) for the prupose of searching, and displaying names.
+pub const WORD_SEPARATORS: &[char] = &['/', '\\', '_', '-', '+'];
+
 /// Threshold between 0 and 1 above which a search result will be displayed.
 pub const SEARCH_THRESHOLD: f64 = 0.6;
 
@@ -180,7 +183,7 @@ impl Library {
                             // Don't limit the results.
                             .limit(usize::MAX)
                             // Count these characters as word separators for searching.
-                            .separators(['/', '\\', '_', '-', '+']),
+                            .separators(WORD_SEPARATORS.to_owned()),
                     );
 
                     self.models = models
