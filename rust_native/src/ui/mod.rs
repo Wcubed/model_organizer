@@ -9,3 +9,4 @@ mod printable_card;
 mod printable_folder;
 mod scan_progress_bar;
 mod toolbar;
+mod view_3d_model;

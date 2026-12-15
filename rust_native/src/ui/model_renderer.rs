@@ -4,11 +4,13 @@ use godot::classes::{
 use godot::global::MouseButton;
 use godot::prelude::*;
 
+use crate::model::RenderSideUp;
+
 const ZOOM_SPEED_FACTOR: f32 = 0.1;
 
 #[derive(GodotClass)]
 #[class(init, base=Node3D)]
-struct ModelRenderer {
+pub struct ModelRenderer {
     base: Base<Node3D>,
 
     /// To be calculated when loading the mesh.
@@ -55,10 +57,8 @@ impl INode3D for ModelRenderer {
     }
 }
 
-#[godot_api]
 impl ModelRenderer {
-    #[func]
-    fn show_model(&mut self, mesh: Gd<ArrayMesh>, default_orientation: i32) {
+    pub fn show_model(&mut self, mesh: Gd<ArrayMesh>, default_orientation: RenderSideUp) {
         self.model.set_mesh(&mesh);
 
         // Models are almost never positioned at the origin.
@@ -66,17 +66,17 @@ impl ModelRenderer {
         let aabb = self.model.get_aabb();
         self.model.set_position(-aabb.center());
 
-        let rotation = if default_orientation == 0 {
-            // Z up.
-            Vector3 {
+        let rotation = match default_orientation {
+            RenderSideUp::Z => Vector3 {
                 x: -90.0,
                 y: 0.0,
                 z: 0.0,
-            }
-        } else {
-            // Y up
-            Vector3::ZERO
+            },
+            RenderSideUp::Y => Vector3::ZERO,
+            // TODO (2026-12-15): Figure out what the rotation for X up would be.
+            RenderSideUp::X => Vector3::ZERO,
         };
+
         self.model_anchor.set_rotation_degrees(rotation);
 
         self.min_zoom_distance = aabb.shortest_axis_size() * 0.5;
@@ -92,8 +92,7 @@ impl ModelRenderer {
             .set_rotation_degrees(*self.camera_reset_rotation);
     }
 
-    #[func]
-    fn remove_model(&mut self) {
+    pub fn remove_model(&mut self) {
         self.model.set_mesh(Gd::null_arg());
     }
 }

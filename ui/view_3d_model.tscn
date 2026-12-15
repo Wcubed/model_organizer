@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://cmgmvi7dv27ah"]
 
 [ext_resource type="StyleBox" uid="uid://dsm55rfa1xmm4" path="res://ui/assets/basic_panel.tres" id="1_6moto"]
-[ext_resource type="Script" uid="uid://8agovjppmwjo" path="res://ui/view_3d_model.gd" id="2_5e326"]
 [ext_resource type="Texture2D" uid="uid://ku8ydk8bce1i" path="res://ui/assets/ExternalLink.svg" id="3_drs6m"]
 [ext_resource type="PackedScene" uid="uid://bxk33afbqntw8" path="res://world/model_render.tscn" id="3_eg6m8"]
 
@@ -18,14 +17,14 @@ events = [SubResource("InputEventKey_eg6m8")]
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_drs6m"]
 bg_color = Color(0, 0, 0, 1)
 
-[node name="View3dModel" type="PanelContainer" unique_id=680745111]
+[node name="View3dModel" type="View3dModel" unique_id=2037399674]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_5e326")
-script = ExtResource("2_5e326")
 
 [node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=49049014]
 layout_mode = 2
@@ -46,6 +45,7 @@ mouse_filter = 1
 text = "title.stl"
 
 [node name="OpenExternalButton" type="Button" parent="VBoxContainer/PanelContainer/Toolbar" unique_id=1575891301]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(50, 0)
 layout_mode = 2
 tooltip_text = "Open in external program."
@@ -53,6 +53,7 @@ icon = ExtResource("3_drs6m")
 icon_alignment = 1
 
 [node name="CloseButton" type="Button" parent="VBoxContainer/PanelContainer/Toolbar" unique_id=1265881204]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(50, 0)
 layout_mode = 2
 tooltip_text = "Close"
@@ -108,7 +109,3 @@ size_flags_vertical = 1
 text = "Failed to load :("
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[connection signal="pressed" from="VBoxContainer/PanelContainer/Toolbar/OpenExternalButton" to="." method="_on_open_external_button_pressed"]
-[connection signal="pressed" from="VBoxContainer/PanelContainer/Toolbar/CloseButton" to="." method="_on_close_button_pressed"]
-[connection signal="timeout" from="VBoxContainer/ViewportBackground/LoadingPanel/LoadingShowTimer" to="." method="_on_loading_show_timer_timeout"]
