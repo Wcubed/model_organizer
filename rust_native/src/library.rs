@@ -6,7 +6,7 @@ use lexical_sort::natural_cmp;
 use simsearch::Index;
 
 use crate::{
-    model::Model,
+    model::{Model, RenderOrientation},
     paths::{AbsolutePath, RelativePath},
 };
 
@@ -36,6 +36,8 @@ pub struct Library {
 
     /// The selected model, if any.
     selected_model: Option<Gd<Model>>,
+    /// The selected printable file, if any.
+    selected_printable: Option<(AbsolutePath, String, RenderOrientation)>,
 
     scan_thread: Option<JoinHandle<Vec<Model>>>,
     progress_report: Option<Receiver<ScanProgress>>,
@@ -78,6 +80,9 @@ impl Library {
 
     #[signal]
     pub fn model_selected(model: Gd<Model>);
+
+    #[signal]
+    pub fn printable_selection_changed();
 
     #[signal]
     pub fn library_dir_path_changed(new_path: String);
@@ -151,6 +156,20 @@ impl Library {
         self.selected_model.as_ref()
     }
 
+    pub fn select_printable(
+        &mut self,
+        path: &AbsolutePath,
+        name: &str,
+        render_orientation: RenderOrientation,
+    ) {
+        self.selected_printable = Some((path.clone(), name.to_string(), render_orientation));
+        self.signals().printable_selection_changed().emit();
+    }
+
+    pub fn get_selected_printable(&self) -> Option<&(AbsolutePath, String, RenderOrientation)> {
+        self.selected_printable.as_ref()
+    }
+
     /// Starts a scan, if there isn't one ongoing.
     pub fn scan(&mut self) {
         if self.scan_thread.is_some() {
@@ -163,6 +182,7 @@ impl Library {
 
         self.models.clear();
         self.selected_model = None;
+        self.selected_printable = None;
 
         let (sender, receiver) = crossbeam::channel::unbounded();
         self.progress_report = Some(receiver);

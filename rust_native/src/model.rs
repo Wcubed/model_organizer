@@ -39,7 +39,7 @@ impl Model {
     }
 
     #[func]
-    fn set_default_orientation(&mut self, orientation: RenderSideUp) {
+    fn set_default_orientation(&mut self, orientation: RenderOrientation) {
         // TODO (2026-10-11): Request re-rendering the printables.
         self.config.default_orientation = orientation;
         self.save_config();
@@ -227,6 +227,10 @@ impl Model {
     pub fn cover_image_path(&self) -> &Option<AbsolutePath> {
         &self.found_cover_image
     }
+
+    pub fn render_orientation(&self) -> RenderOrientation {
+        self.config.default_orientation
+    }
 }
 
 #[derive(Debug, Eq, Clone)]
@@ -273,7 +277,7 @@ impl PartialOrd for Printable {
 /// Saved in a `.moa` file next to the model.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct ModelConfig {
-    default_orientation: RenderSideUp,
+    default_orientation: RenderOrientation,
     cover_image_override: Option<Utf8PathBuf>,
 }
 
@@ -325,7 +329,7 @@ impl ModelConfig {
 
 #[derive(Debug, Default, Clone, Copy, GodotConvert, Var, Export, Serialize, Deserialize)]
 #[godot(via = GString)]
-pub enum RenderSideUp {
+pub enum RenderOrientation {
     #[default]
     Z,
     Y,

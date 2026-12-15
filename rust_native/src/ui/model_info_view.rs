@@ -47,6 +47,12 @@ impl IPanelContainer for ModelInfoView {
     }
 }
 
+#[godot_api]
+impl ModelInfoView {
+    #[signal]
+    fn selected_printable(path: GString);
+}
+
 impl ModelInfoView {
     fn clear_all(&mut self) {
         self.model = None;
@@ -80,9 +86,12 @@ impl ModelInfoView {
             let mut new_folder: Gd<PrintableFolder> = self.printable_folder_scene.instantiate_as();
 
             self.printable_folders.add_child(&new_folder);
-            new_folder
-                .bind_mut()
-                .set_printables(folder_path, printables, &model_path);
+            new_folder.bind_mut().set_printables(
+                folder_path,
+                printables,
+                &model_path,
+                model_r.render_orientation(),
+            );
         }
     }
 

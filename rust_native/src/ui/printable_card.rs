@@ -4,8 +4,12 @@ use godot::{
 };
 
 use crate::{
-    connect_signals, image_utils::ImageUtils, library::Library, model::Printable,
-    open_file_in_default_program, paths::AbsolutePath,
+    connect_signals,
+    image_utils::ImageUtils,
+    library::Library,
+    model::{Printable, RenderOrientation},
+    open_file_in_default_program,
+    paths::AbsolutePath,
 };
 
 #[derive(GodotClass)]
@@ -14,8 +18,9 @@ pub struct PrintableCard {
     base: Base<PanelContainer>,
 
     printable: Option<Printable>,
-    /// Absolute path of the model directory that contains this printable.
-    model_dir_path: Option<AbsolutePath>,
+    /// Absolute path of this printable.
+    absolute_path: Option<AbsolutePath>,
+    render_orientation: RenderOrientation,
 
     #[init(node = "%NameLabel")]
     name: OnReady<Gd<Label>>,
@@ -43,6 +48,7 @@ impl IPanelContainer for PrintableCard {
             self.image, pressed => Self::on_image_pressed;
             self.base(), mouse_entered => Self::on_mouse_entered;
             self.base(), mouse_exited => Self::on_mouse_exited;
+            Library::singleton(), printable_selection_changed => Self::on_printable_selection_changed;
         ]);
 
         self.on_mouse_exited();
@@ -54,7 +60,12 @@ impl PrintableCard {}
 
 impl PrintableCard {
     /// Call this after creating the panel. Otherwise the printable will not be a real printable.
-    pub fn set_printable(&mut self, printable: Printable, model_path: AbsolutePath) {
+    pub fn set_printable(
+        &mut self,
+        printable: Printable,
+        model_path: AbsolutePath,
+        orientation: RenderOrientation,
+    ) {
         self.name.set_text(printable.name());
         self.name.set_tooltip_text(printable.path().as_str());
 
@@ -69,29 +80,39 @@ impl PrintableCard {
             }
         }
 
+        self.absolute_path = Some(model_path.join(printable.path()));
         self.printable = Some(printable);
-        self.model_dir_path = Some(model_path);
+        self.render_orientation = orientation;
     }
 
     fn on_folder_button_pressed(&mut self) {
-        let (Some(print), Some(absolute_path)) = (&self.printable, &self.model_dir_path) else {
+        let Some(absolute_path) = &self.absolute_path else {
             return;
         };
 
         Library::singleton()
             .bind()
-            .select_file_in_file_manager(&absolute_path.join(print.path()));
+            .select_file_in_file_manager(absolute_path);
     }
 
     fn on_external_button_pressed(&mut self) {
-        let (Some(print), Some(absolute_path)) = (&self.printable, &self.model_dir_path) else {
+        let Some(absolute_path) = &self.absolute_path else {
             return;
         };
 
-        open_file_in_default_program(&absolute_path.join(print.path()));
+        open_file_in_default_program(absolute_path);
     }
 
-    fn on_image_pressed(&mut self) {}
+    fn on_image_pressed(&mut self) {
+        let (Some(printable), Some(absolute_path)) = (&self.printable, &self.absolute_path) else {
+            return;
+        };
+        Library::singleton().bind_mut().select_printable(
+            absolute_path,
+            printable.name(),
+            self.render_orientation,
+        );
+    }
 
     fn on_mouse_entered(&mut self) {
         self.overlay_container.show();
@@ -101,7 +122,19 @@ impl PrintableCard {
         self.overlay_container.hide();
     }
 
-    pub fn mark_selected(&mut self, selected: bool) {
+    fn on_printable_selection_changed(&mut self) {
+        let Some(absolute_path) = &self.absolute_path else {
+            return;
+        };
+        match Library::singleton().bind().get_selected_printable() {
+            Some((path, _, _)) => {
+                self.mark_selected(path == absolute_path);
+            }
+            None => self.mark_selected(false),
+        }
+    }
+
+    fn mark_selected(&mut self, selected: bool) {
         let new_panel = if selected {
             self.selected_panel.clone()
         } else {

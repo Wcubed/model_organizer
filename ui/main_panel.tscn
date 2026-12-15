@@ -19,12 +19,8 @@ theme_override_styles/panel = ExtResource("1_v71gt")
 
 [node name="HSplitContainer" type="HSplitContainer" parent="." unique_id=2097261608]
 layout_mode = 2
-split_offsets = PackedInt32Array(-70)
-split_offset = -70
-
-[node name="View3dModel" parent="HSplitContainer" unique_id=2037399674 instance=ExtResource("2_k73qj")]
-visible = false
-layout_mode = 2
+split_offsets = PackedInt32Array(-142)
+split_offset = -142
 
 [node name="VBoxContainer" type="VBoxContainer" parent="HSplitContainer" unique_id=310048550]
 layout_mode = 2
@@ -33,10 +29,20 @@ size_flags_horizontal = 3
 [node name="Toolbar" parent="HSplitContainer/VBoxContainer" unique_id=1534436476 instance=ExtResource("2_2k0g6")]
 layout_mode = 2
 
-[node name="ModelList" parent="HSplitContainer/VBoxContainer" unique_id=662896431 instance=ExtResource("3_qg3oi")]
+[node name="LeftPanel" type="PanelContainer" parent="HSplitContainer/VBoxContainer" unique_id=828638586]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ModelList" parent="HSplitContainer/VBoxContainer/LeftPanel" unique_id=662896431 instance=ExtResource("3_qg3oi")]
+layout_mode = 2
+
+[node name="View3dModel" parent="HSplitContainer/VBoxContainer/LeftPanel" unique_id=2037399674 instance=ExtResource("2_k73qj")]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 
 [node name="ModelInfoView" parent="HSplitContainer" unique_id=1764764451 instance=ExtResource("4_umdju")]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="ScanProgressBar" parent="." unique_id=2012622497 instance=ExtResource("3_hbvmh")]

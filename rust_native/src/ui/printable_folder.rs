@@ -4,7 +4,7 @@ use godot::{
 };
 
 use crate::{
-    model::Printable,
+    model::{Printable, RenderOrientation},
     paths::{AbsolutePath, RelativePath},
     ui::printable_card::PrintableCard,
 };
@@ -42,6 +42,7 @@ impl PrintableFolder {
         folder: &RelativePath,
         printables: &[Printable],
         model_path: &AbsolutePath,
+        render_orientation: RenderOrientation,
     ) {
         for mut child in self.printables.get_children().iter_shared() {
             child.queue_free();
@@ -59,9 +60,11 @@ impl PrintableFolder {
 
             self.printables.add_child(&new_card);
 
-            new_card
-                .bind_mut()
-                .set_printable(printable.to_owned(), model_path.clone());
+            new_card.bind_mut().set_printable(
+                printable.to_owned(),
+                model_path.clone(),
+                render_orientation,
+            );
         }
     }
 }
