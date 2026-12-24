@@ -74,7 +74,7 @@ impl ModelInfoView {
         let model_r = model.bind();
 
         self.name_label.set_text(model_r.name());
-        self.path_label.set_text(model_r.path().as_str());
+        self.path_label.set_text(model_r.path_in_library().as_str());
 
         for mut child in self.printable_folders.get_children().iter_shared() {
             child.queue_free();

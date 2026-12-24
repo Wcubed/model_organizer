@@ -6,7 +6,7 @@ use lexical_sort::natural_cmp;
 use simsearch::Index;
 
 use crate::{
-    model::{Model, RenderOrientation},
+    model::{self, Model, RenderOrientation, scan::ModelScanned},
     paths::{AbsolutePath, RelativePath},
 };
 
@@ -39,7 +39,7 @@ pub struct Library {
     /// The selected printable file, if any.
     selected_printable: Option<(AbsolutePath, String, RenderOrientation)>,
 
-    scan_thread: Option<JoinHandle<Vec<Model>>>,
+    scan_thread: Option<JoinHandle<Vec<ModelScanned>>>,
     progress_report: Option<Receiver<ScanProgress>>,
 
     /// Result of a call to `search_models`.
@@ -196,7 +196,7 @@ impl Library {
     fn maybe_join_scan(&mut self) {
         if let Some(thread) = self.scan_thread.take_if(|thread| thread.is_finished()) {
             match thread.join() {
-                Ok(models) => {
+                Ok(scanned) => {
                     let mut search_index = Index::with_options(
                         simsearch::Options::new()
                             .case_sensitive(false)
@@ -206,12 +206,13 @@ impl Library {
                             .separators(WORD_SEPARATORS.to_owned()),
                     );
 
-                    self.models = models
+                    self.models = scanned
                         .into_iter()
+                        .map(|scan| scan.to_gd_model())
                         .enumerate()
                         .map(|(index, model)| {
-                            search_index.insert(index, model.path().as_str());
-                            model.into_gd()
+                            search_index.insert(index, model.bind().path_in_library().as_str());
+                            model
                         })
                         .collect();
                     self.search_index = search_index;
@@ -248,7 +249,10 @@ impl Library {
 }
 
 /// Scans the given directory for models. Then passes the model paths to the model scanning thread.
-fn directory_scan_thread(library_dir: AbsolutePath, progress: Sender<ScanProgress>) -> Vec<Model> {
+fn directory_scan_thread(
+    library_dir: AbsolutePath,
+    progress: Sender<ScanProgress>,
+) -> Vec<ModelScanned> {
     let (sender, receiver) = crossbeam::channel::unbounded();
 
     let library_root = library_dir.clone();
@@ -271,12 +275,11 @@ fn model_scan_thread(
     model_receiver: Receiver<RelativePath>,
     library_root: AbsolutePath,
     progress: Sender<ScanProgress>,
-) -> Vec<Model> {
+) -> Vec<ModelScanned> {
     let mut models = vec![];
 
     while let Ok(path) = model_receiver.recv() {
-        let mut model = Model::new(path, library_root.clone());
-        model.scan_model_dir();
+        let model = model::scan::scan(path, library_root.clone());
         models.push(model);
         let _ = progress.send(ScanProgress::ScannedModel);
     }

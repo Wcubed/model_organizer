@@ -47,7 +47,8 @@ impl ModelCard {
     /// Call this after creating the panel, and whenever the displayed nodes change.
     pub fn set_model(&mut self, model: Gd<Model>) {
         self.name.set_text(model.bind().name());
-        self.name.set_tooltip_text(model.bind().path().as_str());
+        self.name
+            .set_tooltip_text(model.bind().path_in_library().as_str());
 
         // Get the relevant image.
         if let Some(path) = model.bind().cover_image_path()
@@ -86,7 +87,7 @@ impl ModelCard {
             return;
         };
 
-        let new_panel = if own_model.bind().path() == model.bind().path() {
+        let new_panel = if own_model.bind().path_in_library() == model.bind().path_in_library() {
             self.selected_panel.clone()
         } else {
             self.unselected_panel.clone()
