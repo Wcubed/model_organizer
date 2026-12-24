@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use camino::Utf8PathBuf;
-use godot::prelude::*;
+use godot::{classes::ImageTexture, prelude::*};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -16,7 +16,7 @@ pub struct Model {
     path_in_library: RelativePath,
     absolute_path: AbsolutePath,
     config: ModelConfig,
-    cover_image: Option<AbsolutePath>,
+    cover_image: Option<Gd<ImageTexture>>,
 
     /// Printables sorted by folder. Printables in the model root are listed under an empty folder path.
     printables: BTreeMap<RelativePath, Vec<Printable>>,
@@ -63,8 +63,8 @@ impl Model {
         &self.printables
     }
 
-    pub fn cover_image_path(&self) -> &Option<AbsolutePath> {
-        &self.cover_image
+    pub fn cover_image(&self) -> Option<Gd<ImageTexture>> {
+        self.cover_image.clone()
     }
 
     pub fn render_orientation(&self) -> RenderOrientation {
@@ -177,11 +177,13 @@ pub enum RenderOrientation {
 
 pub mod scan {
     use godot::prelude::*;
+    use image::DynamicImage;
     use std::collections::{BTreeMap, BTreeSet};
 
     use camino::Utf8Path;
 
     use crate::{
+        image_utils::{dynamic_image_to_gd_texture, load_image_thumbnail},
         library::{
             CONFIG_FILE_NAME, IMAGE_EXTENSIONS, PRINTABLE_EXTENSIONS, WORD_SEPARATORS,
             matches_extension, matches_extension_relative,
@@ -229,19 +231,23 @@ pub mod scan {
         /// Printables sorted by folder. Printables in the model root are listed under an empty folder path.
         printables: BTreeMap<RelativePath, Vec<Printable>>,
         misc_files: BTreeSet<RelativePath>,
-        cover_image: Option<AbsolutePath>,
+        cover_image: Option<DynamicImage>,
     }
 
     impl ModelScanned {
         /// Convert to something that can be passed around by godot.
         /// Must be called in main thread.
-        pub fn to_gd_model(self) -> Gd<Model> {
+        pub fn into_gd_model(self) -> Gd<Model> {
+            let cover_image = self
+                .cover_image
+                .and_then(|image| dynamic_image_to_gd_texture(image));
+
             Gd::from_init_fn(|_| Model {
                 name: self.info.name,
                 path_in_library: self.info.relative,
                 absolute_path: self.info.path,
                 config: self.info.config,
-                cover_image: self.cover_image,
+                cover_image,
                 printables: self.printables,
                 misc_files: self.misc_files,
             })
@@ -357,7 +363,7 @@ pub mod scan {
                 let path = self.info.path.join(&relative_path);
 
                 if path.exists() {
-                    self.cover_image = Some(path);
+                    self.cover_image = load_image_thumbnail(&path).ok();
                     // Selected image exists.
                     return;
                 }
@@ -370,7 +376,7 @@ pub mod scan {
                 .iter()
                 .find(|path| matches_extension_relative(path, IMAGE_EXTENSIONS))
             {
-                self.cover_image = Some(self.info.path.join(cover_path));
+                self.cover_image = load_image_thumbnail(&self.info.path.join(cover_path)).ok();
                 return;
             }
 
@@ -382,7 +388,7 @@ pub mod scan {
                 .filter_map(|printable| printable.rendered_image_path.as_ref())
                 .collect();
             if let Some(cover_path) = sorted_images.first() {
-                self.cover_image = Some(self.info.path.join(cover_path));
+                self.cover_image = load_image_thumbnail(&self.info.path.join(cover_path)).ok();
             }
         }
     }

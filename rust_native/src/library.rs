@@ -208,7 +208,7 @@ impl Library {
 
                     self.models = scanned
                         .into_iter()
-                        .map(|scan| scan.to_gd_model())
+                        .map(|scan| scan.into_gd_model())
                         .enumerate()
                         .map(|(index, model)| {
                             search_index.insert(index, model.bind().path_in_library().as_str());

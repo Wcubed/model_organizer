@@ -72,12 +72,13 @@ impl PrintableCard {
         if let Some(image_path) = printable.image_path() {
             let absolute = model_path.join(image_path);
 
-            if let Some(icon) = ImageUtils::singleton()
+            // TODO (2026-12-24): Reimplement
+            /* if let Some(icon) = ImageUtils::singleton()
                 .bind_mut()
                 .load_and_cache_image_thumbnail(&absolute)
             {
                 self.image.set_button_icon(&icon);
-            }
+            }*/
         }
 
         self.absolute_path = Some(model_path.join(printable.path()));
