@@ -16,6 +16,7 @@ pub struct Model {
     path_in_library: RelativePath,
     absolute_path: AbsolutePath,
     config: ModelConfig,
+    cover_image_path: Option<AbsolutePath>,
     cover_image: Option<Gd<ImageTexture>>,
 
     /// Printables sorted by folder. Printables in the model root are listed under an empty folder path.
@@ -176,14 +177,13 @@ pub enum RenderOrientation {
 }
 
 pub mod scan {
+    use crossbeam::channel::Sender;
     use godot::prelude::*;
-    use image::DynamicImage;
     use std::collections::{BTreeMap, BTreeSet};
 
     use camino::Utf8Path;
 
     use crate::{
-        image_utils::{dynamic_image_to_gd_texture, load_image_thumbnail},
         library::{
             CONFIG_FILE_NAME, IMAGE_EXTENSIONS, PRINTABLE_EXTENSIONS, WORD_SEPARATORS,
             matches_extension, matches_extension_relative,
@@ -193,9 +193,13 @@ pub mod scan {
     };
 
     /// Save to call in background thread.
-    pub fn scan(relative_path: RelativePath, library_root: AbsolutePath) -> ModelScanned {
+    pub fn scan(
+        relative_path: RelativePath,
+        library_root: AbsolutePath,
+        thumbnail_requests: &Sender<AbsolutePath>,
+    ) -> ModelScanned {
         let start = ModelScanStart::new(relative_path, library_root);
-        ModelScanned::new_scan(start)
+        ModelScanned::new_scan(start, thumbnail_requests)
     }
 
     struct ModelScanStart {
@@ -231,23 +235,20 @@ pub mod scan {
         /// Printables sorted by folder. Printables in the model root are listed under an empty folder path.
         printables: BTreeMap<RelativePath, Vec<Printable>>,
         misc_files: BTreeSet<RelativePath>,
-        cover_image: Option<DynamicImage>,
+        cover_image: Option<AbsolutePath>,
     }
 
     impl ModelScanned {
         /// Convert to something that can be passed around by godot.
         /// Must be called in main thread.
         pub fn into_gd_model(self) -> Gd<Model> {
-            let cover_image = self
-                .cover_image
-                .and_then(|image| dynamic_image_to_gd_texture(image));
-
             Gd::from_init_fn(|_| Model {
                 name: self.info.name,
                 path_in_library: self.info.relative,
                 absolute_path: self.info.path,
                 config: self.info.config,
-                cover_image,
+                cover_image_path: self.cover_image,
+                cover_image: None,
                 printables: self.printables,
                 misc_files: self.misc_files,
             })
@@ -258,7 +259,7 @@ pub mod scan {
             &self.info.name
         }
 
-        fn new_scan(info: ModelScanStart) -> Self {
+        fn new_scan(info: ModelScanStart, thumbnail_requests: &Sender<AbsolutePath>) -> Self {
             let mut result = Self {
                 info,
                 printables: BTreeMap::new(),
@@ -267,7 +268,13 @@ pub mod scan {
             };
 
             result.scan_model_dir();
-            result.load_cover_image();
+            result.find_cover_image();
+
+            if let Some(path) = &result.cover_image {
+                thumbnail_requests
+                    .send(path.clone())
+                    .expect("Channel should be open as long as program runs");
+            }
 
             result
         }
@@ -296,7 +303,7 @@ pub mod scan {
                 }
             }
 
-            for (_, list) in self.printables.iter_mut() {
+            for list in self.printables.values_mut() {
                 list.sort();
             }
         }
@@ -355,7 +362,7 @@ pub mod scan {
 
         /// Selects a logical cover image. Is the override if configured,
         /// otherwise selects the first image it finds.
-        fn load_cover_image(&mut self) {
+        fn find_cover_image(&mut self) {
             if let Some(selected_path) = &self.info.config.cover_image_override
                 && let Ok(relative_path) = RelativePath::new(selected_path)
             {
@@ -363,7 +370,7 @@ pub mod scan {
                 let path = self.info.path.join(&relative_path);
 
                 if path.exists() {
-                    self.cover_image = load_image_thumbnail(&path).ok();
+                    self.cover_image = Some(path);
                     // Selected image exists.
                     return;
                 }
@@ -376,7 +383,7 @@ pub mod scan {
                 .iter()
                 .find(|path| matches_extension_relative(path, IMAGE_EXTENSIONS))
             {
-                self.cover_image = load_image_thumbnail(&self.info.path.join(cover_path)).ok();
+                self.cover_image = Some(self.info.path.join(cover_path));
                 return;
             }
 
@@ -388,7 +395,7 @@ pub mod scan {
                 .filter_map(|printable| printable.rendered_image_path.as_ref())
                 .collect();
             if let Some(cover_path) = sorted_images.first() {
-                self.cover_image = load_image_thumbnail(&self.info.path.join(cover_path)).ok();
+                self.cover_image = Some(self.info.path.join(cover_path));
             }
         }
     }

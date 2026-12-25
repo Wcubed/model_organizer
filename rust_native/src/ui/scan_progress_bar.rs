@@ -56,7 +56,7 @@ impl IPanelContainer for ScanProgressBar {
 impl ScanProgressBar {
     fn on_scan_started(&mut self) {
         self.base_mut().show();
-        self.progress_receiver = Library::singleton().bind().get_scan_progress();
+        self.progress_receiver = Some(Library::singleton().bind().get_scan_progress());
 
         self.models_found = 0;
         self.models_scanned = 0;

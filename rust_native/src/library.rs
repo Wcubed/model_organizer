@@ -1,11 +1,12 @@
 use std::thread::{self, JoinHandle};
 
-use crossbeam::channel::{Receiver, Sender};
+use crossbeam::channel::{self, Receiver, Sender};
 use godot::{classes::Os, prelude::*, tools::get_autoload_by_name};
 use lexical_sort::natural_cmp;
 use simsearch::Index;
 
 use crate::{
+    image_utils::ImageUtils,
     model::{self, Model, RenderOrientation, scan::ModelScanned},
     paths::{AbsolutePath, RelativePath},
 };
@@ -24,7 +25,7 @@ pub const SEARCH_THRESHOLD: f64 = 0.6;
 /// Library holding all the models.
 /// Meant to be auto-loaded.
 #[derive(GodotClass)]
-#[class(init, base=Node)]
+#[class(base=Node)]
 pub struct Library {
     base: Base<Node>,
 
@@ -40,7 +41,7 @@ pub struct Library {
     selected_printable: Option<(AbsolutePath, String, RenderOrientation)>,
 
     scan_thread: Option<JoinHandle<Vec<ModelScanned>>>,
-    progress_report: Option<Receiver<ScanProgress>>,
+    progress_report: (Sender<ScanProgress>, Receiver<ScanProgress>),
 
     /// Result of a call to `search_models`.
     search_result: Vec<Gd<Model>>,
@@ -52,6 +53,23 @@ pub struct Library {
 
 #[godot_api]
 impl INode for Library {
+    fn init(base: Base<Node>) -> Self {
+        Self {
+            base,
+            library_dir: None,
+            models: vec![],
+            search_index: Index::default(),
+            selected_model: None,
+            selected_printable: None,
+
+            scan_thread: None,
+            progress_report: crossbeam::channel::unbounded(),
+
+            search_result: vec![],
+            dolphin_is_installed: false,
+        }
+    }
+
     fn ready(&mut self) {
         let mut os = Os::singleton();
         if os.get_name() == "Linux" {
@@ -108,9 +126,9 @@ impl Library {
         }
     }
 
-    /// Returns a progress receiver if a scan is running.
-    pub fn get_scan_progress(&self) -> Option<Receiver<ScanProgress>> {
-        self.progress_report.clone()
+    /// Returns a progress receiver for running scans.
+    pub fn get_scan_progress(&self) -> Receiver<ScanProgress> {
+        self.progress_report.1.clone()
     }
 
     pub fn get_model_count(&self) -> usize {
@@ -132,6 +150,7 @@ impl Library {
     pub fn search_models(&mut self, search_str: &str) {
         if search_str.is_empty() {
             self.search_result = self.models.clone();
+            self.signals().model_search_complete().emit();
             return;
         }
 
@@ -184,12 +203,15 @@ impl Library {
         self.selected_model = None;
         self.selected_printable = None;
 
-        let (sender, receiver) = crossbeam::channel::unbounded();
-        self.progress_report = Some(receiver);
-
         self.signals().scan_started().emit();
+        let progress_sender = self.progress_report.0.clone();
+        let thumbnail_requests = ImageUtils::singleton()
+            .bind()
+            .get_thumbnail_request_channel();
 
-        self.scan_thread = Some(thread::spawn(|| directory_scan_thread(library_dir, sender)));
+        self.scan_thread = Some(thread::spawn(|| {
+            directory_scan_thread(library_dir, progress_sender, thumbnail_requests)
+        }));
     }
 
     /// Call this while [`Self::is_scanning`] returns true.
@@ -223,7 +245,6 @@ impl Library {
                 }
             }
 
-            self.progress_report = None;
             self.signals().scan_complete().emit();
         }
     }
@@ -252,13 +273,15 @@ impl Library {
 fn directory_scan_thread(
     library_dir: AbsolutePath,
     progress: Sender<ScanProgress>,
+    thumbnail_requests: Sender<AbsolutePath>,
 ) -> Vec<ModelScanned> {
     let (sender, receiver) = crossbeam::channel::unbounded();
 
     let library_root = library_dir.clone();
     let model_progress = progress.clone();
-    let model_thread =
-        thread::spawn(move || model_scan_thread(receiver, library_root, model_progress));
+    let model_thread = thread::spawn(move || {
+        model_scan_thread(receiver, library_root, model_progress, thumbnail_requests)
+    });
 
     scan_dir_for_models(&library_dir, &library_dir, &sender, &progress);
     // Notify the model threads that we are done.
@@ -275,11 +298,12 @@ fn model_scan_thread(
     model_receiver: Receiver<RelativePath>,
     library_root: AbsolutePath,
     progress: Sender<ScanProgress>,
+    thumbnail_requests: Sender<AbsolutePath>,
 ) -> Vec<ModelScanned> {
     let mut models = vec![];
 
     while let Ok(path) = model_receiver.recv() {
-        let model = model::scan::scan(path, library_root.clone());
+        let model = model::scan::scan(path, library_root.clone(), &thumbnail_requests);
         models.push(model);
         let _ = progress.send(ScanProgress::ScannedModel);
     }

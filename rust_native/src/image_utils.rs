@@ -1,19 +1,18 @@
 use std::{collections::HashMap, sync::OnceLock};
 
-use anyhow::Result;
 use camino::Utf8Path;
+use crossbeam::channel::{Receiver, Sender};
 use godot::{
-    classes::{DirAccess, Image, ImageTexture, Os, image::Format},
+    classes::{DirAccess, Image, ImageTexture, Os},
     global::Error,
     prelude::*,
     tools::get_autoload_by_name,
 };
-use image::{DynamicImage, ImageReader, imageops::FilterType};
 
-use crate::{paths::AbsolutePath, threemf::load_3mf_thumbnail};
+use crate::paths::AbsolutePath;
 
 /// Size of the generated thumbnails.
-const THUMBNAIL_SIZE: u32 = 300;
+const THUMBNAIL_SIZE: i32 = 300;
 
 static THUMNAIL_CACHE_DIR: OnceLock<AbsolutePath> = OnceLock::new();
 
@@ -24,7 +23,9 @@ static THUMNAIL_CACHE_DIR: OnceLock<AbsolutePath> = OnceLock::new();
 pub struct ImageUtils {
     base: Base<Node>,
 
-    thumbnails: HashMap<AbsolutePath, Gd<ImageTexture>>,
+    image_cache: HashMap<AbsolutePath, Gd<ImageTexture>>,
+    /// Channel for receiving thumbnail load requests from the model scan thread.
+    thumbnail_requests: (Sender<AbsolutePath>, Receiver<AbsolutePath>),
 }
 
 #[godot_api]
@@ -39,7 +40,8 @@ impl INode for ImageUtils {
 
         Self {
             base,
-            thumbnails: HashMap::new(),
+            image_cache: HashMap::new(),
+            thumbnail_requests: crossbeam::channel::unbounded(),
         }
     }
 
@@ -52,11 +54,46 @@ impl INode for ImageUtils {
                 .as_str(),
         );
     }
+
+    fn process(&mut self, _delta: f32) {
+        if let Ok(request_path) = self.thumbnail_requests.1.try_recv() {
+            self.load_and_cache_image_thumbnail(&request_path);
+        }
+    }
 }
 
 impl ImageUtils {
     pub fn singleton() -> Gd<Self> {
         get_autoload_by_name("ImageUtilsGlobal")
+    }
+
+    pub fn get_thumbnail_request_channel(&self) -> Sender<AbsolutePath> {
+        self.thumbnail_requests.0.clone()
+    }
+
+    /// Loads image thumbnail from disk. And caches for the next load.
+    /// If there is not thumbnail, one is generated.
+    /// Not save to call from a rust thread.
+    pub fn load_and_cache_image_thumbnail(
+        &mut self,
+        image_path: &AbsolutePath,
+    ) -> Option<Gd<ImageTexture>> {
+        // Check the in-memory cache.
+        if let Some(image) = self.image_cache.get(image_path) {
+            // TODO (2026-12-09): Reload if image on disk is newer?
+            return Some(image.clone());
+        }
+
+        if let Some(thumbnail) = load_thumbnail_create_if_needed(image_path)
+            && let Some(texture) = ImageTexture::create_from_image(&thumbnail)
+        {
+            self.image_cache
+                .insert(image_path.to_owned(), texture.clone());
+            Some(texture)
+        } else {
+            // Failure
+            None
+        }
     }
 }
 
@@ -69,60 +106,41 @@ fn get_cache_path_for_image(image_path: &AbsolutePath) -> AbsolutePath {
         .with_extension("png")
 }
 
-/// Load image thumbnail from disk. Generates it if it doesn't exist yet.
-/// Can only read images, not 3mf files.
-/// Save to call from rust thread.
-pub fn load_image_thumbnail(image_path: &AbsolutePath) -> Result<DynamicImage> {
-    let thumbnail_path = get_cache_path_for_image(image_path);
-    // TODO (2026-12-14): Check if original file is newer?
-    let thumbnail_exists = thumbnail_path.exists();
+/// Creates a thumbnail from the given image if possible / needed.
+/// This makes no godot calls and is save to call from a rust thread.
+pub fn load_thumbnail_create_if_needed(image_path: &AbsolutePath) -> Option<Gd<Image>> {
+    let cache_path = get_cache_path_for_image(image_path);
+    let mut image = Image::new_gd();
 
-    // No thumbnail yet.
-    let mut image = ImageReader::open(
-        if thumbnail_exists {
-            &thumbnail_path
+    if cache_path.exists() {
+        // Load from cache folder.
+        // TODO (2026-12-09): Reload if image on disk is newer?
+        if image.load(cache_path.as_str()) == Error::OK {
+            Some(image)
         } else {
-            image_path
+            None
         }
-        .as_str(),
-    )?
-    .decode()?;
+    } else {
+        // No thumbnail in cache folder. Load and resize.
+        if image.load(image_path.as_str()) == Error::OK {
+            let mut new_height = THUMBNAIL_SIZE;
+            let mut new_width = THUMBNAIL_SIZE;
 
-    if !thumbnail_exists {
-        // Create and cache the thumbnail.
-        image = image.resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, FilterType::Triangle);
-        image.save(thumbnail_path.as_str())?;
+            if image.get_height() > image.get_width() {
+                let new_scale = THUMBNAIL_SIZE as f32 / image.get_height() as f32;
+                new_width = (image.get_width() as f32 * new_scale) as i32;
+            } else {
+                let new_scale = THUMBNAIL_SIZE as f32 / image.get_width() as f32;
+                new_height = (image.get_height() as f32 * new_scale) as i32;
+            }
+
+            image.resize(new_width, new_height);
+
+            image.save_png(cache_path.as_str());
+
+            Some(image)
+        } else {
+            None
+        }
     }
-
-    Ok(image)
-}
-
-/// Not save to call in background thread.
-pub fn dynamic_image_to_gd_texture(image: DynamicImage) -> Option<Gd<ImageTexture>> {
-    // TODO (2026-12-24): There is a lot of copying going around here. Can we do it without?
-    let image_format = match image {
-        DynamicImage::ImageLuma8(_) => Format::L8,
-        DynamicImage::ImageLumaA8(_) => Format::LA8,
-        DynamicImage::ImageRgb8(_) => Format::RGB8,
-        DynamicImage::ImageRgba8(_) => Format::RGBA8,
-        DynamicImage::ImageLuma16(_) => return None,
-        DynamicImage::ImageLumaA16(_) => return None,
-        DynamicImage::ImageRgb16(_) => Format::RGB16,
-        DynamicImage::ImageRgba16(_) => Format::RGBA16,
-        DynamicImage::ImageRgb32F(_) => Format::RGBF,
-        DynamicImage::ImageRgba32F(_) => Format::RGBAF,
-        _ => return None,
-    };
-
-    let bytes = PackedByteArray::from(image.as_bytes());
-
-    let image = Image::create_from_data(
-        image.width() as i32,
-        image.height() as i32,
-        false,
-        image_format,
-        &bytes,
-    )?;
-
-    ImageTexture::create_from_image(&image)
 }
