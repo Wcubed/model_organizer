@@ -276,18 +276,29 @@ fn directory_scan_thread(
     thumbnail_requests: Sender<AbsolutePath>,
 ) -> Vec<ModelScanned> {
     let (sender, receiver) = crossbeam::channel::unbounded();
+    let thread_receiver = receiver.clone();
 
     let library_root = library_dir.clone();
     let model_progress = progress.clone();
+    let thread_thumbnails = thumbnail_requests.clone();
     let model_thread = thread::spawn(move || {
-        model_scan_thread(receiver, library_root, model_progress, thumbnail_requests)
+        model_scan_thread(
+            thread_receiver,
+            library_root,
+            model_progress,
+            thread_thumbnails,
+        )
     });
 
     scan_dir_for_models(&library_dir, &library_dir, &sender, &progress);
     // Notify the model threads that we are done.
     drop(sender);
 
+    // Help the model threads out.
+    let mut more_models = model_scan_thread(receiver, library_dir, progress, thumbnail_requests);
+
     let mut models = model_thread.join().expect("Thread should not fail");
+    models.append(&mut more_models);
     models.sort_by(|a, b| natural_cmp(&a.name().to_lowercase(), &b.name().to_lowercase()));
 
     models

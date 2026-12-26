@@ -123,20 +123,23 @@ pub fn load_thumbnail_create_if_needed(image_path: &AbsolutePath) -> Option<Gd<I
     } else {
         // No thumbnail in cache folder. Load and resize.
         if image.load(image_path.as_str()) == Error::OK {
-            let mut new_height = THUMBNAIL_SIZE;
-            let mut new_width = THUMBNAIL_SIZE;
+            if image.get_height() > THUMBNAIL_SIZE || image.get_width() > THUMBNAIL_SIZE {
+                // Image too big, scale down for thumbnail.
+                let mut new_height = THUMBNAIL_SIZE;
+                let mut new_width = THUMBNAIL_SIZE;
 
-            if image.get_height() > image.get_width() {
-                let new_scale = THUMBNAIL_SIZE as f32 / image.get_height() as f32;
-                new_width = (image.get_width() as f32 * new_scale) as i32;
-            } else {
-                let new_scale = THUMBNAIL_SIZE as f32 / image.get_width() as f32;
-                new_height = (image.get_height() as f32 * new_scale) as i32;
+                if image.get_height() > image.get_width() {
+                    let new_scale = THUMBNAIL_SIZE as f32 / image.get_height() as f32;
+                    new_width = (image.get_width() as f32 * new_scale) as i32;
+                } else {
+                    let new_scale = THUMBNAIL_SIZE as f32 / image.get_width() as f32;
+                    new_height = (image.get_height() as f32 * new_scale) as i32;
+                }
+
+                image.resize(new_width, new_height);
+
+                image.save_png(cache_path.as_str());
             }
-
-            image.resize(new_width, new_height);
-
-            image.save_png(cache_path.as_str());
 
             Some(image)
         } else {
