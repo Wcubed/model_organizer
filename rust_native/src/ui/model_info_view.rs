@@ -1,11 +1,16 @@
+use camino::Utf8Path;
 use godot::{
-    classes::{Button, IPanelContainer, Label, PanelContainer, ScrollContainer, VBoxContainer},
+    classes::{
+        Button, FileDialog, IPanelContainer, Label, PanelContainer, ScrollContainer, TextureRect,
+        VBoxContainer, object::ConnectFlags,
+    },
     prelude::*,
+    signal::ConnectHandle,
 };
 
 use crate::{
-    connect_signals, library::Library, model::Model,
-    open_file_in_default_program, ui::printable_folder::PrintableFolder,
+    connect_signals, library::Library, model::Model, open_file_in_default_program,
+    paths::AbsolutePath, ui::printable_folder::PrintableFolder,
 };
 
 #[derive(GodotClass)]
@@ -17,6 +22,10 @@ pub struct ModelInfoView {
 
     #[init(node = "%Name")]
     name_label: OnReady<Gd<Label>>,
+    #[init(node = "%MainImage")]
+    main_image: OnReady<Gd<TextureRect>>,
+    #[init(node = "%SelectCoverImageButton")]
+    change_image_button: OnReady<Gd<Button>>,
     #[init(node = "%Path")]
     path_label: OnReady<Gd<Label>>,
     #[init(node = "%OpenFolderButton")]
@@ -25,9 +34,13 @@ pub struct ModelInfoView {
     scroll: OnReady<Gd<ScrollContainer>>,
     #[init(node = "%PrintableFolders")]
     printable_folders: OnReady<Gd<VBoxContainer>>,
+    #[init(node = "%CoverImageDialog")]
+    cover_image_dialog: OnReady<Gd<FileDialog>>,
 
     #[init(load = "res://ui/printable_folder.tscn")]
     printable_folder_scene: OnReady<Gd<PackedScene>>,
+
+    model_cover_connection: Option<ConnectHandle>,
 }
 
 #[godot_api]
@@ -37,6 +50,8 @@ impl IPanelContainer for ModelInfoView {
             Library::singleton(), scan_complete => Self::clear_all;
             Library::singleton(), model_selected => Self::on_model_selected;
             self.open_folder_button, pressed => Self::on_open_folder_button_pressed;
+            self.change_image_button, pressed => Self::on_select_cover_image_pressed;
+            self.cover_image_dialog, file_selected => Self::on_cover_image_selected;
         ]);
 
         // Clear the example text.
@@ -52,6 +67,14 @@ impl ModelInfoView {
 
 impl ModelInfoView {
     fn clear_all(&mut self) {
+        if let Some(previous) = self.model_cover_connection.take() {
+            {
+                if previous.is_connected() {
+                    previous.disconnect();
+                }
+            }
+        }
+
         self.model = None;
 
         self.name_label.set_text("");
@@ -68,9 +91,24 @@ impl ModelInfoView {
 
         self.model = Some(model.clone());
 
+        self.model_cover_connection = Some(
+            model
+                .signals()
+                .cover_image_changed()
+                .builder()
+                .flags(ConnectFlags::DEFERRED)
+                .connect_other_mut(self, Self::on_model_cover_changed),
+        );
+
         let model_r = model.bind();
 
         self.name_label.set_text(model_r.name());
+        if let Some(cover) = model_r.cover_image() {
+            self.main_image.set_texture(cover);
+        } else {
+            self.main_image.set_texture(Gd::null_arg());
+        }
+
         self.path_label.set_text(model_r.path_in_library().as_str());
 
         for mut child in self.printable_folders.get_children().iter_shared() {
@@ -98,5 +136,32 @@ impl ModelInfoView {
         };
 
         open_file_in_default_program(model.bind().absolute_path());
+    }
+
+    fn on_model_cover_changed(&mut self) {
+        if let Some(model) = &self.model {
+            if let Some(cover) = model.bind().cover_image() {
+                self.main_image.set_texture(cover);
+            } else {
+                self.main_image.set_texture(Gd::null_arg());
+            }
+        }
+    }
+
+    fn on_select_cover_image_pressed(&mut self) {
+        if let Some(model) = &self.model {
+            // Only allow selecting images in the folder of the model.
+            self.cover_image_dialog
+                .set_root_subfolder(model.bind().absolute_path().as_str());
+            self.cover_image_dialog.show();
+        }
+    }
+
+    fn on_cover_image_selected(&mut self, path: GString) {
+        if let Some(model) = &mut self.model
+            && let Ok(absolute_path) = AbsolutePath::new(Utf8Path::new(&path.to_string()))
+        {
+            model.bind_mut().set_cover_image_override(absolute_path);
+        }
     }
 }

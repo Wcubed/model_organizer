@@ -33,14 +33,6 @@ impl Model {
     pub fn cover_image_changed();
 
     #[func]
-    fn set_cover_image_override(&mut self, path: GString) {
-        let new_path = Utf8PathBuf::from(&path.to_string());
-        // TODO (2026-10-11): Load the new cover image, and only edit and save the config if the cover image could be loaded.
-        self.config.cover_image_override = Some(new_path);
-        self.save_config();
-    }
-
-    #[func]
     fn set_default_orientation(&mut self, orientation: RenderOrientation) {
         // TODO (2026-10-11): Request re-rendering the printables.
         self.config.default_orientation = orientation;
@@ -49,6 +41,31 @@ impl Model {
 }
 
 impl Model {
+    pub fn set_cover_image_override(&mut self, path: AbsolutePath) {
+        if let Ok(relative_path) = path.strip_prefix(&self.absolute_path) {
+            self.config.cover_image_override = Some(Utf8PathBuf::from(relative_path.as_str()));
+            self.save_config();
+
+            let absolute_path = self.absolute_path.join(&relative_path);
+            self.cover_image_path = Some(absolute_path.clone());
+
+            // Load or queue the new image.
+            if let Some(new_image) = ImageUtils::singleton().bind().get_thumbnail(&absolute_path) {
+                self.cover_image = Some(new_image);
+                self.signals().cover_image_changed().emit();
+            } else {
+                // Queue the new image to be loaded.
+                self.cover_image = None;
+
+                ImageUtils::singleton()
+                    .bind()
+                    .get_thumbnail_request_channel()
+                    .send(absolute_path)
+                    .expect("Channel always open when application is running");
+            }
+        }
+    }
+
     fn save_config(&self) {
         self.config
             .save(&self.absolute_path.join_str(CONFIG_FILE_NAME));
@@ -70,8 +87,8 @@ impl Model {
         &self.printables
     }
 
-    pub fn cover_image(&self) -> Option<Gd<ImageTexture>> {
-        self.cover_image.clone()
+    pub fn cover_image(&self) -> &Option<Gd<ImageTexture>> {
+        &self.cover_image
     }
 
     pub fn render_orientation(&self) -> RenderOrientation {
