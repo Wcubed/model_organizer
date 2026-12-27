@@ -232,12 +232,15 @@ pub mod scan {
         paths::{AbsolutePath, RelativePath},
     };
 
+    /// Scan a given model directory.
+    /// Returns `None` if there are no printables.
+    ///
     /// Save to call in background thread.
     pub fn scan(
         relative_path: RelativePath,
         library_root: AbsolutePath,
         thumbnail_requests: &Sender<AbsolutePath>,
-    ) -> ModelScanned {
+    ) -> Option<ModelScanned> {
         let start = ModelScanStart::new(relative_path, library_root);
         ModelScanned::new_scan(start, thumbnail_requests)
     }
@@ -313,7 +316,11 @@ pub mod scan {
             &self.info.name
         }
 
-        fn new_scan(info: ModelScanStart, thumbnail_requests: &Sender<AbsolutePath>) -> Self {
+        /// Returns none if there are no printables.
+        fn new_scan(
+            info: ModelScanStart,
+            thumbnail_requests: &Sender<AbsolutePath>,
+        ) -> Option<Self> {
             let mut result = Self {
                 info,
                 printables: BTreeMap::new(),
@@ -322,6 +329,12 @@ pub mod scan {
             };
 
             result.scan_model_dir();
+
+            if result.printables.is_empty() {
+                // No printables. Does not count as a model.
+                return None;
+            }
+
             result.find_cover_image();
 
             if let Some(path) = &result.cover_image {
@@ -330,7 +343,7 @@ pub mod scan {
                     .expect("Channel should be open as long as program runs");
             }
 
-            result
+            Some(result)
         }
 
         fn scan_model_dir(&mut self) {

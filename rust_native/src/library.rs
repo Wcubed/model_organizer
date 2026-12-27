@@ -310,8 +310,11 @@ fn model_scan_thread(
     let mut models = vec![];
 
     while let Ok(path) = model_receiver.recv() {
-        let model = model::scan::scan(path, library_root.clone(), &thumbnail_requests);
-        models.push(model);
+        if let Some(model) = model::scan::scan(path, library_root.clone(), &thumbnail_requests) {
+            models.push(model);
+        }
+
+        // We count the model as scanned regardless if it was valid or not. Otherwise the progress bar will not go to 100%.
         let _ = progress.send(ScanProgress::ScannedModel);
     }
 
