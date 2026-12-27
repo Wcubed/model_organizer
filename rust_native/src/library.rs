@@ -1,6 +1,6 @@
 use std::thread::{self, JoinHandle};
 
-use crossbeam::channel::{self, Receiver, Sender};
+use crossbeam::channel::{Receiver, Sender};
 use godot::{classes::Os, prelude::*, tools::get_autoload_by_name};
 use lexical_sort::natural_cmp;
 use simsearch::Index;

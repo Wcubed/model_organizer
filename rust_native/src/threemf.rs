@@ -56,6 +56,7 @@ fn load_3mf_model(path: &Utf8Path) -> Result<(lib3mf_core::Model, ZipArchiver<Fi
     Ok((model, archive))
 }
 
+/// Not save to call from background thread.
 pub fn load_3mf_thumbnail(path: &AbsolutePath) -> Result<DynamicImage> {
     let file = File::open(path.as_str())?;
     let mut archive = ZipArchiver::new(file)?;

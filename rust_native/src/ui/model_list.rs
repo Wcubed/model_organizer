@@ -37,15 +37,20 @@ impl IPanelContainer for ModelList {
 
 impl ModelList {
     fn on_scan_complete(&mut self) {
-        self.clear_models();
+        // Make sure we have enough cards.
+        let current_card_count = self.model_container.get_child_count();
+        let mut difference =
+            current_card_count - Library::singleton().bind().get_model_count() as i32;
 
-        for model in Library::singleton().bind().get_models() {
-            let mut new_card: Gd<ModelCard> = self.model_card_scene.instantiate_as();
+        while difference < 0 {
+            // Add a new card.
+            let new_card: Gd<ModelCard> = self.model_card_scene.instantiate_as();
             self.model_container.add_child(&new_card);
-
-            new_card.bind_mut().set_model(model.clone());
             self.model_cards.push(new_card);
+            difference += 1;
         }
+
+        // The cards should get assigned their models by the call to `on_model_search_complete`.
     }
 
     fn on_model_search_complete(&mut self) {
@@ -72,6 +77,7 @@ impl ModelList {
 
     fn clear_models(&mut self) {
         for mut child in self.model_container.get_children().iter_shared() {
+            self.model_container.remove_child(&child);
             child.queue_free();
         }
         // Reset scroll view.

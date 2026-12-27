@@ -1,5 +1,10 @@
-use std::{collections::HashMap, sync::OnceLock};
+use std::{
+    collections::HashMap,
+    sync::OnceLock,
+    time::{Duration, Instant},
+};
 
+use anyhow::bail;
 use camino::Utf8Path;
 use crossbeam::channel::{Receiver, Sender};
 use godot::{
@@ -56,8 +61,16 @@ impl INode for ImageUtils {
     }
 
     fn process(&mut self, _delta: f32) {
-        if let Ok(request_path) = self.thumbnail_requests.1.try_recv() {
+        let max_time = Duration::from_millis(10);
+        let start = Instant::now();
+
+        while let Ok(request_path) = self.thumbnail_requests.1.try_recv() {
             self.load_and_cache_image_thumbnail(&request_path);
+
+            if Instant::now().duration_since(start) > max_time {
+                // Done enough image processing for one frame.
+                break;
+            }
         }
     }
 }
@@ -122,6 +135,7 @@ pub fn load_thumbnail_create_if_needed(image_path: &AbsolutePath) -> Option<Gd<I
         }
     } else {
         // No thumbnail in cache folder. Load and resize.
+        // TODO (2026-12-27): This aparently does not load certain webp files, as it gives the error "not a png".
         if image.load(image_path.as_str()) == Error::OK {
             if image.get_height() > THUMBNAIL_SIZE || image.get_width() > THUMBNAIL_SIZE {
                 // Image too big, scale down for thumbnail.

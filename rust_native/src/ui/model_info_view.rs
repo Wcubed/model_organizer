@@ -1,8 +1,5 @@
 use godot::{
-    classes::{
-        Button, HFlowContainer, IPanelContainer, Label, PanelContainer, ScrollContainer,
-        VBoxContainer,
-    },
+    classes::{Button, IPanelContainer, Label, PanelContainer, ScrollContainer, VBoxContainer},
     prelude::*,
 };
 
@@ -89,7 +86,7 @@ impl ModelInfoView {
             new_folder.bind_mut().set_printables(
                 folder_path,
                 printables,
-                &model_path,
+                model_path,
                 model_r.render_orientation(),
             );
         }
@@ -100,6 +97,6 @@ impl ModelInfoView {
             return;
         };
 
-        open_file_in_default_program(&model.bind().absolute_path());
+        open_file_in_default_program(model.bind().absolute_path());
     }
 }

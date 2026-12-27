@@ -5,7 +5,6 @@ use godot::{
 
 use crate::{
     connect_signals,
-    image_utils::ImageUtils,
     library::Library,
     model::{Printable, RenderOrientation},
     open_file_in_default_program,
