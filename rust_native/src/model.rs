@@ -431,6 +431,7 @@ pub mod scan {
                 .flat_map(|list| list.iter())
                 .filter_map(|printable| printable.rendered_image_path.as_ref())
                 .collect();
+
             if let Some(cover_path) = sorted_images.first() {
                 self.cover_image = Some(self.info.path.join(cover_path));
             }

@@ -4,7 +4,7 @@ use anyhow::{Result, bail};
 use camino::{Utf8Path, Utf8PathBuf};
 use glam::{Mat4, Vec3};
 use godot::{
-    classes::{ArrayMesh, mesh::PrimitiveType},
+    classes::{ArrayMesh, Image, mesh::PrimitiveType},
     global::Error,
     prelude::*,
 };
@@ -57,7 +57,7 @@ fn load_3mf_model(path: &Utf8Path) -> Result<(lib3mf_core::Model, ZipArchiver<Fi
 }
 
 /// Not save to call from background thread.
-pub fn load_3mf_thumbnail(path: &AbsolutePath) -> Result<DynamicImage> {
+pub fn load_3mf_thumbnail(path: &AbsolutePath) -> Result<Gd<Image>> {
     let file = File::open(path.as_str())?;
     let mut archive = ZipArchiver::new(file)?;
     let model_settings_file = "Metadata/model_settings.config";
@@ -67,11 +67,28 @@ pub fn load_3mf_thumbnail(path: &AbsolutePath) -> Result<DynamicImage> {
     {
         for plate in settings.plates {
             if let Some(thumbnail_path) = plate.thumbnail_file
-                && let Ok(format) = ImageFormat::from_path(&thumbnail_path)
+                && let Ok(image_format) = ImageFormat::from_path(&thumbnail_path)
                 && let Ok(thumbnail_content) = archive.read_entry(&thumbnail_path)
-                && let Ok(image) =
-                    ImageReader::with_format(Cursor::new(thumbnail_content), format).decode()
             {
+                let byte_array = PackedByteArray::from(thumbnail_content);
+
+                let mut image = Image::new_gd();
+
+                let err = match image_format {
+                    ImageFormat::Png => image.load_png_from_buffer(&byte_array),
+                    ImageFormat::WebP => image.load_webp_from_buffer(&byte_array),
+                    ImageFormat::Jpeg => image.load_jpg_from_buffer(&byte_array),
+                    _ => {
+                        // Unable to load this one.
+                        continue;
+                    }
+                };
+
+                if err != Error::OK {
+                    // Try the next thumbnail.
+                    continue;
+                }
+
                 // Got an image.
                 return Ok(image);
             }

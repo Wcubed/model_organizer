@@ -60,6 +60,8 @@ impl ModelCard {
         // Get the relevant image.
         if let Some(image) = model.bind().cover_image() {
             self.image.set_button_icon(&image);
+        } else {
+            self.image.set_button_icon(Gd::null_arg());
         }
 
         self.image_change_signal = Some(

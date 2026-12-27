@@ -60,6 +60,9 @@ impl IPanelContainer for ModelList {
 
 impl ModelList {
     fn on_model_search_complete(&mut self) {
+        // Scroll to top.
+        self.scroll.set_v_scroll(0);
+
         self.models_to_make_cards_for.clear();
 
         for next in self

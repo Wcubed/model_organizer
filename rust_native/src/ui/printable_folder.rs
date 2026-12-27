@@ -4,6 +4,7 @@ use godot::{
 };
 
 use crate::{
+    library::WORD_SEPARATORS,
     model::{Printable, RenderOrientation},
     paths::{AbsolutePath, RelativePath},
     ui::printable_card::PrintableCard,
@@ -48,13 +49,15 @@ impl PrintableFolder {
             child.queue_free();
         }
 
-        self.name.set_text(folder.as_str());
+        self.name
+            .set_text(&folder.as_str().replace(WORD_SEPARATORS, " "));
         if folder.as_str().is_empty() {
             // Root folder, no need to display a path.
             self.name.hide();
             self.separator.hide();
         }
 
+        // TODO (2026-12-27): Add the nodes in batches. Same as model lists.
         for printable in printables {
             let mut new_card: Gd<PrintableCard> = self.printable_card_scene.instantiate_as();
 

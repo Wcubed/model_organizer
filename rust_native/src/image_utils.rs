@@ -13,7 +13,7 @@ use godot::{
     tools::get_autoload_by_name,
 };
 
-use crate::paths::AbsolutePath;
+use crate::{paths::AbsolutePath, threemf::load_3mf_thumbnail};
 
 /// Size of the generated thumbnails.
 const THUMBNAIL_SIZE: i32 = 300;
@@ -146,7 +146,7 @@ fn get_cache_path_for_image(image_path: &AbsolutePath) -> AbsolutePath {
         .with_extension("png")
 }
 
-/// Creates a thumbnail from the given image if possible / needed.
+/// Loads and creates a thumbnail from the given image/3mf if possible / needed.
 /// This makes no godot calls and is save to call from a rust thread.
 pub fn load_thumbnail_create_if_needed(image_path: &AbsolutePath) -> Option<Gd<Image>> {
     let cache_path = get_cache_path_for_image(image_path);
@@ -162,29 +162,34 @@ pub fn load_thumbnail_create_if_needed(image_path: &AbsolutePath) -> Option<Gd<I
         }
     } else {
         // No thumbnail in cache folder. Load and resize.
+        if image_path.extension() == Some("3mf") {
+            image = load_3mf_thumbnail(image_path).ok()?;
+        } else {
+            if image.load(image_path.as_str()) != Error::OK {
+                return None;
+            }
+        }
+
         // TODO (2026-12-27): This aparently does not load certain webp files, as it gives the error "not a png".
-        if image.load(image_path.as_str()) == Error::OK {
-            if image.get_height() > THUMBNAIL_SIZE || image.get_width() > THUMBNAIL_SIZE {
-                // Image too big, scale down for thumbnail.
-                let mut new_height = THUMBNAIL_SIZE;
-                let mut new_width = THUMBNAIL_SIZE;
 
-                if image.get_height() > image.get_width() {
-                    let new_scale = THUMBNAIL_SIZE as f32 / image.get_height() as f32;
-                    new_width = (image.get_width() as f32 * new_scale) as i32;
-                } else {
-                    let new_scale = THUMBNAIL_SIZE as f32 / image.get_width() as f32;
-                    new_height = (image.get_height() as f32 * new_scale) as i32;
-                }
+        if image.get_height() > THUMBNAIL_SIZE || image.get_width() > THUMBNAIL_SIZE {
+            // Image too big, scale down for thumbnail.
+            let mut new_height = THUMBNAIL_SIZE;
+            let mut new_width = THUMBNAIL_SIZE;
 
-                image.resize(new_width, new_height);
-
-                image.save_png(cache_path.as_str());
+            if image.get_height() > image.get_width() {
+                let new_scale = THUMBNAIL_SIZE as f32 / image.get_height() as f32;
+                new_width = (image.get_width() as f32 * new_scale) as i32;
+            } else {
+                let new_scale = THUMBNAIL_SIZE as f32 / image.get_width() as f32;
+                new_height = (image.get_height() as f32 * new_scale) as i32;
             }
 
-            Some(image)
-        } else {
-            None
+            image.resize(new_width, new_height);
+
+            image.save_png(cache_path.as_str());
         }
+
+        Some(image)
     }
 }

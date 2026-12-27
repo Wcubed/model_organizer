@@ -4,7 +4,7 @@ use godot::{
 };
 
 use crate::{
-    connect_signals, image_utils::ImageUtils, library::Library, model::Model,
+    connect_signals, library::Library, model::Model,
     open_file_in_default_program, ui::printable_folder::PrintableFolder,
 };
 
