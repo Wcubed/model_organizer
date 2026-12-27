@@ -1,10 +1,12 @@
+use std::collections::VecDeque;
+
 use godot::{
     classes::{HFlowContainer, IPanelContainer, PanelContainer, ScrollContainer},
     prelude::*,
 };
 use itertools::{EitherOrBoth, Itertools};
 
-use crate::{connect_signals, library::Library, ui::model_card::ModelCard};
+use crate::{connect_signals, library::Library, model::Model, ui::model_card::ModelCard};
 
 #[derive(GodotClass)]
 #[class(init, base = PanelContainer)]
@@ -18,6 +20,12 @@ struct ModelList {
     /// List of model cards. So we don't need to go iterate over the
     /// children of the model container and upcast.
     model_cards: Vec<Gd<ModelCard>>,
+    /// At first load we don't have all enough model cards, and making them all at the same time stalls the program.
+    /// The user only sees the first few cards anyway, so making them a few at a time is not a problem.
+    /// This is the queue of models that don't yet have a card.
+    ///
+    /// New cards should be taken from the front of this queue, and appended to the back of the model_cards list.
+    models_to_make_cards_for: VecDeque<Gd<Model>>,
 
     #[init(load = "res://ui/model_card.tscn")]
     model_card_scene: OnReady<Gd<PackedScene>>,
@@ -27,33 +35,33 @@ struct ModelList {
 impl IPanelContainer for ModelList {
     fn ready(&mut self) {
         connect_signals!(self, [
-            Library::singleton(), scan_complete => Self::on_scan_complete;
             Library::singleton(), model_search_complete => Self::on_model_search_complete;
         ]);
 
         self.clear_models();
     }
+
+    fn process(&mut self, _delt: f32) {
+        let new_cards_per_frame = 20;
+        // Drain from the front.
+        for _ in 0..new_cards_per_frame {
+            if let Some(model) = self.models_to_make_cards_for.pop_front() {
+                let mut new_card: Gd<ModelCard> = self.model_card_scene.instantiate_as();
+
+                self.model_container.add_child(&new_card);
+                new_card.bind_mut().set_model(model);
+                self.model_cards.push(new_card);
+            } else {
+                break;
+            }
+        }
+    }
 }
 
 impl ModelList {
-    fn on_scan_complete(&mut self) {
-        // Make sure we have enough cards.
-        let current_card_count = self.model_container.get_child_count();
-        let mut difference =
-            current_card_count - Library::singleton().bind().get_model_count() as i32;
-
-        while difference < 0 {
-            // Add a new card.
-            let new_card: Gd<ModelCard> = self.model_card_scene.instantiate_as();
-            self.model_container.add_child(&new_card);
-            self.model_cards.push(new_card);
-            difference += 1;
-        }
-
-        // The cards should get assigned their models by the call to `on_model_search_complete`.
-    }
-
     fn on_model_search_complete(&mut self) {
+        self.models_to_make_cards_for.clear();
+
         for next in self
             .model_cards
             .iter_mut()
@@ -67,9 +75,9 @@ impl ModelList {
                 EitherOrBoth::Left(card) => {
                     card.hide();
                 }
-                EitherOrBoth::Right(_model) => {
-                    // There are always more or equal cards than models.
-                    godot_error!("More models than cards?");
+                EitherOrBoth::Right(model) => {
+                    // Queue these.
+                    self.models_to_make_cards_for.push_back(model.clone());
                 }
             }
         }
