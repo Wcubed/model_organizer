@@ -1,6 +1,7 @@
 use godot::{
-    classes::{Button, IPanelContainer, Label, PanelContainer, StyleBox},
+    classes::{Button, IPanelContainer, Label, PanelContainer, StyleBox, object::ConnectFlags},
     prelude::*,
+    signal::ConnectHandle,
 };
 
 use crate::{connect_signals, library::Library, model::Model, open_file_in_default_program};
@@ -11,6 +12,7 @@ pub struct ModelCard {
     base: Base<PanelContainer>,
 
     model: Option<Gd<Model>>,
+    image_change_signal: Option<ConnectHandle>,
 
     #[init(node = "%Name")]
     name: OnReady<Gd<Label>>,
@@ -43,6 +45,14 @@ impl IPanelContainer for ModelCard {
 impl ModelCard {
     /// Call this after creating the panel, and whenever the displayed nodes change.
     pub fn set_model(&mut self, model: Gd<Model>) {
+        if let Some(previous) = self.image_change_signal.take() {
+            {
+                if previous.is_connected() {
+                    previous.disconnect();
+                }
+            }
+        }
+
         self.name.set_text(model.bind().name());
         self.name
             .set_tooltip_text(model.bind().path_in_library().as_str());
@@ -52,6 +62,14 @@ impl ModelCard {
             self.image.set_button_icon(&image);
         }
 
+        self.image_change_signal = Some(
+            model
+                .signals()
+                .cover_image_changed()
+                .builder()
+                .flags(ConnectFlags::DEFERRED)
+                .connect_other_mut(self, Self::on_model_cover_image_changed),
+        );
         self.model = Some(model);
 
         // Check if we need to be selected.
@@ -96,5 +114,15 @@ impl ModelCard {
 
     fn on_mouse_exited(&mut self) {
         self.open_button.hide();
+    }
+
+    fn on_model_cover_image_changed(&mut self) {
+        if let Some(model) = &self.model
+            && let Some(image) = model.bind().cover_image()
+        {
+            self.image.set_button_icon(&image);
+        } else {
+            self.image.set_button_icon(Gd::null_arg());
+        }
     }
 }

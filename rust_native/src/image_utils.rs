@@ -4,7 +4,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::bail;
 use camino::Utf8Path;
 use crossbeam::channel::{Receiver, Sender};
 use godot::{
@@ -61,18 +60,36 @@ impl INode for ImageUtils {
     }
 
     fn process(&mut self, _delta: f32) {
+        let mut loaded = false;
+
         let max_time = Duration::from_millis(10);
         let start = Instant::now();
 
         while let Ok(request_path) = self.thumbnail_requests.1.try_recv() {
-            self.load_and_cache_image_thumbnail(&request_path);
+            match self.load_and_cache_image_thumbnail(&request_path) {
+                LoadResult::LoadFromDisk => loaded = true,
+                LoadResult::Failure | LoadResult::AlreadyInCache => {
+                    // Nothing happened. No need to emit the "loaded" signal.
+                }
+            };
 
             if Instant::now().duration_since(start) > max_time {
                 // Done enough image processing for one frame.
                 break;
             }
         }
+
+        if loaded {
+            self.signals().thumbnails_loaded().emit();
+        }
     }
+}
+
+#[godot_api]
+impl ImageUtils {
+    /// One or more thumbnails got loaded.
+    #[signal]
+    pub fn thumbnails_loaded();
 }
 
 impl ImageUtils {
@@ -84,17 +101,21 @@ impl ImageUtils {
         self.thumbnail_requests.0.clone()
     }
 
+    /// Returns a thumbnail if already loaded. Does nothing otherwise.
+    pub fn get_thumbnail(&self, path: &AbsolutePath) -> Option<Gd<ImageTexture>> {
+        self.image_cache.get(path).cloned()
+    }
+
     /// Loads image thumbnail from disk. And caches for the next load.
     /// If there is not thumbnail, one is generated.
     /// Not save to call from a rust thread.
-    pub fn load_and_cache_image_thumbnail(
-        &mut self,
-        image_path: &AbsolutePath,
-    ) -> Option<Gd<ImageTexture>> {
+    ///
+    /// Returns false if the image was already in the cache.
+    fn load_and_cache_image_thumbnail(&mut self, image_path: &AbsolutePath) -> LoadResult {
         // Check the in-memory cache.
-        if let Some(image) = self.image_cache.get(image_path) {
+        if self.image_cache.contains_key(image_path) {
             // TODO (2026-12-09): Reload if image on disk is newer?
-            return Some(image.clone());
+            return LoadResult::AlreadyInCache;
         }
 
         if let Some(thumbnail) = load_thumbnail_create_if_needed(image_path)
@@ -102,12 +123,18 @@ impl ImageUtils {
         {
             self.image_cache
                 .insert(image_path.to_owned(), texture.clone());
-            Some(texture)
+            LoadResult::LoadFromDisk
         } else {
             // Failure
-            None
+            LoadResult::Failure
         }
     }
+}
+
+enum LoadResult {
+    AlreadyInCache,
+    LoadFromDisk,
+    Failure,
 }
 
 fn get_cache_path_for_image(image_path: &AbsolutePath) -> AbsolutePath {

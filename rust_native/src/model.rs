@@ -5,13 +5,16 @@ use godot::{classes::ImageTexture, prelude::*};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    image_utils::ImageUtils,
     library::CONFIG_FILE_NAME,
     paths::{AbsolutePath, RelativePath},
 };
 
 #[derive(GodotClass)]
-#[class(base=RefCounted, no_init)]
+#[class(base=Object, no_init)]
 pub struct Model {
+    base: Base<Object>,
+
     name: String,
     path_in_library: RelativePath,
     absolute_path: AbsolutePath,
@@ -26,6 +29,9 @@ pub struct Model {
 
 #[godot_api]
 impl Model {
+    #[signal]
+    pub fn cover_image_changed();
+
     #[func]
     fn set_cover_image_override(&mut self, path: GString) {
         let new_path = Utf8PathBuf::from(&path.to_string());
@@ -64,12 +70,31 @@ impl Model {
         &self.printables
     }
 
+    pub fn cover_image_path(&self) -> &Option<AbsolutePath> {
+        &self.cover_image_path
+    }
+
     pub fn cover_image(&self) -> Option<Gd<ImageTexture>> {
         self.cover_image.clone()
     }
 
     pub fn render_orientation(&self) -> RenderOrientation {
         self.config.default_orientation
+    }
+
+    /// Callback for when the image loader loads a thumnail.
+    fn on_thumbnail_loaded(&mut self) {
+        if self.cover_image.is_some() {
+            return;
+        }
+
+        // Can we do better than checking for every single load-cycle?
+        if let Some(path) = &self.cover_image_path
+            && let Some(image) = ImageUtils::singleton().bind().get_thumbnail(path)
+        {
+            self.cover_image = Some(image);
+            self.signals().cover_image_changed().emit();
+        }
     }
 }
 
@@ -184,6 +209,8 @@ pub mod scan {
     use camino::Utf8Path;
 
     use crate::{
+        connect_signals,
+        image_utils::ImageUtils,
         library::{
             CONFIG_FILE_NAME, IMAGE_EXTENSIONS, PRINTABLE_EXTENSIONS, WORD_SEPARATORS,
             matches_extension, matches_extension_relative,
@@ -242,16 +269,30 @@ pub mod scan {
         /// Convert to something that can be passed around by godot.
         /// Must be called in main thread.
         pub fn into_gd_model(self) -> Gd<Model> {
-            Gd::from_init_fn(|_| Model {
+            // It does not matter if we first connect the "image loaded" signal, or first get the already loaded images.
+            // because this happens in the main thread, so no images can be loaded by the ImageUtils in-between.
+            let cover_image = self
+                .cover_image
+                .as_ref()
+                .and_then(|path| ImageUtils::singleton().bind().get_thumbnail(path));
+
+            let model = Gd::from_init_fn(|base| Model {
+                base,
                 name: self.info.name,
                 path_in_library: self.info.relative,
                 absolute_path: self.info.path,
                 config: self.info.config,
                 cover_image_path: self.cover_image,
-                cover_image: None,
+                cover_image,
                 printables: self.printables,
                 misc_files: self.misc_files,
-            })
+            });
+
+            connect_signals!(&model, [
+                ImageUtils::singleton(), thumbnails_loaded => Model::on_thumbnail_loaded;
+            ]);
+
+            model
         }
 
         /// Name is available for sorting purposes.
