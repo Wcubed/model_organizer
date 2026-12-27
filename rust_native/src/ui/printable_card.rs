@@ -5,6 +5,7 @@ use godot::{
 
 use crate::{
     connect_signals,
+    image_utils::ImageUtils,
     library::Library,
     model::{Printable, RenderOrientation},
     open_file_in_default_program,
@@ -19,6 +20,7 @@ pub struct PrintableCard {
     printable: Option<Printable>,
     /// Absolute path of this printable.
     absolute_path: Option<AbsolutePath>,
+    absolute_image_path: Option<AbsolutePath>,
     render_orientation: RenderOrientation,
 
     #[init(node = "%NameLabel")]
@@ -48,6 +50,7 @@ impl IPanelContainer for PrintableCard {
             self.base(), mouse_entered => Self::on_mouse_entered;
             self.base(), mouse_exited => Self::on_mouse_exited;
             Library::singleton(), printable_selection_changed => Self::on_printable_selection_changed;
+            ImageUtils::singleton(), thumbnails_loaded => Self::on_thumbnail_loaded;
         ]);
 
         self.on_mouse_exited();
@@ -71,13 +74,18 @@ impl PrintableCard {
         if let Some(image_path) = printable.image_path() {
             let absolute = model_path.join(image_path);
 
-            // TODO (2026-12-24): Reimplement
-            /* if let Some(icon) = ImageUtils::singleton()
-                .bind_mut()
-                .load_and_cache_image_thumbnail(&absolute)
-            {
-                self.image.set_button_icon(&icon);
-            }*/
+            if let Some(image) = ImageUtils::singleton().bind().get_thumbnail(&absolute) {
+                self.image.set_button_icon(&image);
+            } else {
+                // No image yet. Queue load.
+                ImageUtils::singleton()
+                    .bind()
+                    .get_thumbnail_request_channel()
+                    .send(absolute.clone())
+                    .expect("Channel always open while program running");
+            }
+
+            self.absolute_image_path = Some(absolute);
         }
 
         self.absolute_path = Some(model_path.join(printable.path()));
@@ -143,5 +151,18 @@ impl PrintableCard {
 
         self.base_mut()
             .add_theme_stylebox_override("panel", &new_panel);
+    }
+
+    fn on_thumbnail_loaded(&mut self) {
+        if self.image.get_button_icon().is_some() {
+            // Nothing to do.
+            return;
+        }
+
+        if let Some(path) = &self.absolute_image_path
+            && let Some(image) = ImageUtils::singleton().bind().get_thumbnail(path)
+        {
+            self.image.set_button_icon(&image);
+        }
     }
 }

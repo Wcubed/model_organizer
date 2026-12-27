@@ -7,8 +7,8 @@ use godot::{
 };
 
 use crate::{
-    connect_signals, library::Library, model::RenderOrientation, open_file_in_default_program,
-    paths::AbsolutePath, ui::model_renderer::ModelRenderer,
+    connect_signals, image_utils::ImageUtils, library::Library, model::RenderOrientation,
+    open_file_in_default_program, paths::AbsolutePath, ui::model_renderer::ModelRenderer,
 };
 
 #[derive(GodotClass)]

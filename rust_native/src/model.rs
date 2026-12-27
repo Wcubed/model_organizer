@@ -70,10 +70,6 @@ impl Model {
         &self.printables
     }
 
-    pub fn cover_image_path(&self) -> &Option<AbsolutePath> {
-        &self.cover_image_path
-    }
-
     pub fn cover_image(&self) -> Option<Gd<ImageTexture>> {
         self.cover_image.clone()
     }
