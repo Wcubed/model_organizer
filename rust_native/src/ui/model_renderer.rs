@@ -58,7 +58,7 @@ impl INode3D for ModelRenderer {
 }
 
 impl ModelRenderer {
-    pub fn show_model(&mut self, mesh: Gd<ArrayMesh>, default_orientation: RenderOrientation) {
+    pub fn show_model(&mut self, mesh: Gd<ArrayMesh>, orientation: RenderOrientation) {
         self.model.set_mesh(&mesh);
 
         // Models are almost never positioned at the origin.
@@ -66,7 +66,7 @@ impl ModelRenderer {
         let aabb = self.model.get_aabb();
         self.model.set_position(-aabb.center());
 
-        let rotation = match default_orientation {
+        let rotation = match orientation {
             RenderOrientation::Z => Vector3 {
                 x: -90.0,
                 y: 0.0,

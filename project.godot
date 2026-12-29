@@ -27,6 +27,7 @@ driver/driver="Dummy"
 
 LibraryGlobal="*uid://b5qavlpl6hhx3"
 ImageUtilsGlobal="*uid://ph63hhxbn6wl"
+BackgroundRenderGlobal="*uid://buel7pd8k8fac"
 
 [display]
 

@@ -16,7 +16,7 @@ use godot::{
 use crate::{paths::AbsolutePath, threemf::load_3mf_thumbnail};
 
 /// Size of the generated thumbnails.
-const THUMBNAIL_SIZE: i32 = 300;
+pub const THUMBNAIL_SIZE: i32 = 300;
 
 static THUMNAIL_CACHE_DIR: OnceLock<AbsolutePath> = OnceLock::new();
 
@@ -128,6 +128,11 @@ impl ImageUtils {
             // Failure
             LoadResult::Failure
         }
+    }
+
+    /// The [`BackgroundRender`] calls this when a render is done.
+    pub fn add_render_to_cache(&mut self, path: &AbsolutePath, render: Gd<ImageTexture>) {
+        self.image_cache.insert(path.clone(), render);
     }
 }
 

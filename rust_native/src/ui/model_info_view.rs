@@ -78,6 +78,7 @@ impl ModelInfoView {
         self.model = None;
 
         self.name_label.set_text("");
+        self.main_image.set_texture(Gd::null_arg());
         self.path_label.set_text("");
         self.scroll.set_v_scroll(0);
 

@@ -11,6 +11,7 @@ mod stl;
 mod threemf;
 mod image_utils;
 mod ui;
+mod background_render;
 
 struct RustNativeExtension;
 

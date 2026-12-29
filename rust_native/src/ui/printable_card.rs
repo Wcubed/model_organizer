@@ -4,6 +4,7 @@ use godot::{
 };
 
 use crate::{
+    background_render::BackgroundRender,
     connect_signals,
     image_utils::ImageUtils,
     library::Library,
@@ -86,6 +87,11 @@ impl PrintableCard {
             }
 
             self.absolute_image_path = Some(absolute);
+        } else {
+            // Printable does not have an image path. Queue for render.
+            BackgroundRender::singleton()
+                .bind_mut()
+                .queue_render(&model_path.join(printable.path()), orientation);
         }
 
         self.absolute_path = Some(model_path.join(printable.path()));
