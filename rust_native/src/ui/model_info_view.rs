@@ -9,8 +9,8 @@ use godot::{
 };
 
 use crate::{
-    connect_signals, library::Library, model::Model, open_file_in_default_program,
-    paths::AbsolutePath, ui::printable_folder::PrintableFolder,
+    background_render::BackgroundRender, connect_signals, library::Library, model::Model,
+    open_file_in_default_program, paths::AbsolutePath, ui::printable_folder::PrintableFolder,
 };
 
 #[derive(GodotClass)]
@@ -36,6 +36,8 @@ pub struct ModelInfoView {
     printable_folders: OnReady<Gd<VBoxContainer>>,
     #[init(node = "%CoverImageDialog")]
     cover_image_dialog: OnReady<Gd<FileDialog>>,
+    #[init(node = "%RenderAmountLabel")]
+    render_amount_label: OnReady<Gd<Label>>,
 
     #[init(load = "res://ui/printable_folder.tscn")]
     printable_folder_scene: OnReady<Gd<PackedScene>>,
@@ -49,6 +51,7 @@ impl IPanelContainer for ModelInfoView {
         connect_signals!(self, [
             Library::singleton(), scan_complete => Self::clear_all;
             Library::singleton(), model_selected => Self::on_model_selected;
+            BackgroundRender::singleton(), render_queue_changed => Self::on_background_render_queue_changed;
             self.open_folder_button, pressed => Self::on_open_folder_button_pressed;
             self.change_image_button, pressed => Self::on_select_cover_image_pressed;
             self.cover_image_dialog, file_selected => Self::on_cover_image_selected;
@@ -81,6 +84,7 @@ impl ModelInfoView {
         self.main_image.set_texture(Gd::null_arg());
         self.path_label.set_text("");
         self.scroll.set_v_scroll(0);
+        self.render_amount_label.set_text("");
 
         for mut child in self.printable_folders.get_children().iter_shared() {
             child.queue_free();
@@ -104,6 +108,8 @@ impl ModelInfoView {
         let model_r = model.bind();
 
         self.name_label.set_text(model_r.name());
+        self.name_label.set_tooltip_text(model_r.name());
+
         if let Some(cover) = model_r.cover_image() {
             self.main_image.set_texture(cover);
         } else {
@@ -111,6 +117,8 @@ impl ModelInfoView {
         }
 
         self.path_label.set_text(model_r.path_in_library().as_str());
+        self.path_label
+            .set_tooltip_text(model_r.path_in_library().as_str());
 
         for mut child in self.printable_folders.get_children().iter_shared() {
             child.queue_free();
@@ -163,6 +171,16 @@ impl ModelInfoView {
             && let Ok(absolute_path) = AbsolutePath::new(Utf8Path::new(&path.to_string()))
         {
             model.bind_mut().set_cover_image_override(absolute_path);
+        }
+    }
+
+    fn on_background_render_queue_changed(&mut self) {
+        let length = BackgroundRender::singleton().bind().render_queue_len();
+        if length == 0 {
+            self.render_amount_label.set_text("");
+        } else {
+            self.render_amount_label
+                .set_text(&format!("Rendering {}", length));
         }
     }
 }

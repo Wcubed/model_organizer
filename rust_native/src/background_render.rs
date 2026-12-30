@@ -108,12 +108,12 @@ impl INode for BackgroundRender {
 impl BackgroundRender {
     /// Signal to be used by a render queue display.
     #[signal]
-    fn render_queue_changed();
+    pub fn render_queue_changed();
 
     /// When this signal is emitted, the rendered image is saved to disk
     /// and can be retrieved from the [`ImageUtils`] cache.
     #[signal]
-    fn render_complete();
+    pub fn render_complete();
 }
 
 impl BackgroundRender {

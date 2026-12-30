@@ -49,8 +49,9 @@ impl PrintableFolder {
             child.queue_free();
         }
 
-        self.name
-            .set_text(&folder.as_str().replace(WORD_SEPARATORS, " "));
+        let name = folder.as_str().replace(WORD_SEPARATORS, " ");
+        self.name.set_text(&name);
+        self.name.set_tooltip_text(&name);
         if folder.as_str().is_empty() {
             // Root folder, no need to display a path.
             self.name.hide();

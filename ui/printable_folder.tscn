@@ -12,7 +12,10 @@ layout_mode = 2
 [node name="PathLabel" type="Label" parent="VBoxContainer" unique_id=669356556]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 1
 text = "path label"
+clip_text = true
+text_overrun_behavior = 5
 
 [node name="HSeparator" type="HSeparator" parent="VBoxContainer" unique_id=660568153]
 unique_name_in_owner = true
